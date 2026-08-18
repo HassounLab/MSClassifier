@@ -1,0 +1,294 @@
+# HierarchicalSpectraClassifiers
+## Alexander Collins, Soha Hassoun
+
+HierarchicalSpectraClassifiers contains the code used in [Paper Title Placeholder] for hierarchy-aware chemical classification from MS/MS mass spectra.
+
+---
+## Environment Setup
+
+Two separate environments are required and cannot be merged.
+
+### ms2class\_env (classifier training and evaluation)
+
+`env.yml` is located at the repo root. Requires `cuda/11.7` and `miniforge`. On Tufts PAX HPC:
+
+```bash
+module load cuda/11.7
+module load miniforge/25.3.0
+```
+
+Create the environment:
+
+```bash
+conda env create -f env.yml -p ~/envs/ms2class_env
+conda activate ~/envs/ms2class_env
+```
+
+The following dependencies must be installed manually after environment creation:
+
+```bash
+pip install torch==1.13.1+cu117 --extra-index-url https://download.pytorch.org/whl/cu117
+pip install torchmetrics==0.11.4
+pip install "git+https://github.com/HassounLab/SpectraClassifiers@msgym_setup#egg=massspecgym" --no-deps
+```
+
+Set `PYTHONPATH`:
+
+```bash
+export PYTHONPATH=/path/to/HierarchicalSpectraClassifiers:$PYTHONPATH
+```
+
+### frigid\_env (MIST inference only)
+
+`requirements.txt` is located in the FRIGID repo root. Requires Python 3.12. Clone FRIGID alongside HierarchicalSpectraClassifiers:
+
+```bash
+git clone --no-local https://github.com/coleygroup/FRIGID.git
+cd FRIGID
+python3.12 -m venv ~/envs/frigid_env
+source ~/envs/frigid_env/bin/activate
+```
+
+The following packages must be installed first with `--only-binary=:all:` due to source build constraints:
+
+```bash
+pip install --only-binary=:all: numpy==1.26.4 pandas==2.1.4 h5py==3.14.0
+pip install -r requirements.txt
+```
+
+Apply the `safe-mol` import fix included in the repo:
+
+```bash
+bash env/fix_safe_imports.sh
+```
+
+---
+
+## Data Download
+
+From the repo root with `ms2class_env` active:
+
+```bash
+python download_data.py
+```
+
+This downloads and extracts:
+
+- **Project data** (Zenodo record [19054749](https://zenodo.org/records/19054749)): preprocessed ClassyFire labels, class fingerprint dictionaries, and MassSpecGym splits
+- **CANOPUS structures** (`data/canopus_spec/structures.tsv`): ~1.1M PubChem structures
+- **ChemOnt OBO** (`ChemOnt_2_1.obo`): ClassyFire ontology
+- **MassSpecGym** (`data/msgym/MassSpecGym.tsv`, `data/msgym/cands_formula.json`): benchmark spectra and retrieval candidates
+
+---
+
+## Data Build
+
+These steps reconstruct the preprocessed data artifacts from scratch. Skip if using the downloaded project data from Zenodo.
+
+### CANOPUS training data
+
+Build the fingerprint embeddings and ClassyFire labels for the ~1M CANOPUS PubChem structures:
+
+```bash
+python scripts/data_build/build_structures_dataset.py
+```
+
+Outputs `data/canopus_full/fp_emb.pkl` and `data/canopus_full/labels.pkl`.
+
+### Class representative fingerprints
+
+Generate per-class mean fingerprint embeddings used to initialize HMCNF class nodes:
+
+```bash
+python scripts/data_build/generate_class_fingerprints.py
+```
+
+Outputs `data/classyfire/class_rep_dict.pkl`.
+
+### MIST fingerprint predictions
+
+Run inference using `frigid_env` from the FRIGID directory.
+
+Download the pretrained MIST checkpoint (`mist_msg.pt`) from Zenodo record [19685145](https://zenodo.org/records/19685145):
+
+```bash
+cd FRIGID
+wget -O checkpoints/frigid_pretrained_checkpoints.tar.gz \
+    https://zenodo.org/records/19685145/files/frigid_pretrained_checkpoints.tar.gz
+tar -xzf checkpoints/frigid_pretrained_checkpoints.tar.gz -C checkpoints/
+```
+
+Download the preprocessed MassSpecGym data bundle (Zenodo record [15008938](https://zenodo.org/records/15008938)):
+
+```bash
+wget -O data/msg/msg_preprocessed.tar.gz \
+    https://zenodo.org/records/15008938/files/msg_preprocessed.tar.gz
+tar -xzf data/msg/msg_preprocessed.tar.gz -C data/msg/
+```
+
+Run inference with `frigid_env` active:
+
+```bash
+source ~/envs/frigid_env/bin/activate
+python run_mist_inference.py \
+    --frigid-root /path/to/FRIGID \
+    --data-dir /path/to/FRIGID/data/msg \
+    --checkpoint /path/to/FRIGID/checkpoints/mist_msg.pt \
+    --out-pkl /path/to/FRIGID/data/msg/mist_msg_fp_preds_all.pkl
+```
+
+| Parameter | Description |
+|-----------|-------------|
+| `--frigid-root` | Absolute path to the FRIGID repo |
+| `--data-dir` | Preprocessed MSG spectra and subformulae; defaults to `<frigid-root>/data/msg` |
+| `--checkpoint` | MassSpecGym-pretrained MIST encoder; defaults to `<frigid-root>/checkpoints/mist_msg.pt` |
+| `--out-pkl` | Output path for the predictions pkl: `spec_name → np.ndarray(4096,)` |
+
+The script runs all 231,104 spectra (train + val + test) in a single pass. Back in the repo root with `ms2class_env` active, generate split-specific fingerprint pkl files:
+
+```bash
+python scripts/data_build/generate_fp_for_msg_train.py
+python scripts/data_build/generate_fp_for_msg_test.py
+```
+
+### Deduplication sets
+
+Generate per-molecule-deduplicated training sets at each max-k level:
+
+```bash
+python scripts/data_build/generate_dedup_msg_pred_fp_sets.py
+```
+
+The `MAX_PER_MOLECULE` list at the top of the script controls which levels are generated. Each level writes `data/msgym/mist_msg_fp_preds_dedup_max<k>.pkl`, containing at most `k` spectra per unique InChIKey with a fixed random seed for reproducibility.
+
+| Parameter | Description |
+|-----------|-------------|
+| `MAX_PER_MOLECULE` | List of max-k values to generate, e.g. `[1, 2, 4, 8, 16]` |
+| Random seed | Fixed at `0` via `np.random.RandomState(0)` |
+
+---
+
+## Training
+
+With `ms2class_env` active from the repo root. All configs are in `configs/config_train/`.
+
+```bash
+python train.py --param_pth configs/config_train/<config_name>.yaml
+```
+
+On SLURM:
+
+```bash
+sbatch jobs/job_train_<model>.sh
+```
+
+See `jobs/README.md` for instructions on creating job scripts from the provided templates.
+
+### CANOPUS-pretrained classifiers
+
+Trained on ~1M CANOPUS PubChem structures using RDKit-computed Morgan fingerprints.
+
+| Model | Config |
+|-------|--------|
+| HMCNF | `params_hmcnf_canopusonly.yaml` |
+| MLP | `params_mlp_canopusonly.yaml` |
+
+### MassSpecGym fine-tuned classifiers
+
+Fine-tuned from a CANOPUS-pretrained checkpoint using MIST-predicted fingerprints on MSG training spectra. Set `pretrained_model_path` in the config to the CANOPUS-pretrained checkpoint before running.
+
+| Model | Config |
+|-------|--------|
+| HMCNF | `params_hmcnf_msgfinetune.yaml` |
+| MLP | `params_mlp_msgfinetune.yaml` |
+
+### MassSpecGym-only classifiers
+
+Trained directly on MSG training spectra using MIST-predicted fingerprints, without CANOPUS pretraining.
+
+| Model | Config |
+|-------|--------|
+| HMCNF | `params_hmcnf_msgonly.yaml` |
+| MLP | `params_mlp_msgonly.yaml` |
+
+### Spectral encoder baselines
+
+| Model | Config |
+|-------|--------|
+| DreaMS + HMCNF | `params_dreams_hmcnf.yaml` |
+| DreaMS + MLP | `params_dreams_mlp.yaml` |
+| SubformulaTransformer + HMCNF | `params_transformerformula_hmcnf.yaml` |
+| SubformulaTransformer + HMCNF (iceberg) | `params_transformerformula_hmcnf_iceberg.yaml` |
+| SubformulaTransformer + MLP | `params_transformerformula_mlp.yaml` |
+| SubformulaTransformer + MLP (iceberg) | `params_transformerformula_mlp_iceberg.yaml` |
+
+---
+
+## Testing
+
+All test configs are in `configs/config_test/`. Set `checkpoint_pth` in the test config to the best checkpoint from training before running. Checkpoints are saved in `results/<run_name>/`.
+
+```bash
+python test.py --param_pth configs/config_test/<config_name>.yaml
+```
+
+On SLURM:
+
+```bash
+sbatch jobs/job_test_<model>.sh
+```
+
+### CANOPUS-pretrained classifiers
+
+| Model | Config |
+|-------|--------|
+| HMCNF | `params_fp_stage1_mist_eval_hmcnf.yaml` |
+| MLP | `params_fp_stage1_mist_eval_mlp.yaml` |
+
+### MassSpecGym fine-tuned classifiers
+
+| Model | Config |
+|-------|--------|
+| HMCNF | `params_fp_stage2_mist_eval_hmcnf.yaml` |
+| MLP | `params_fp_stage2_mist_eval_mlp.yaml` |
+
+### Spectral encoder baselines
+
+| Model | Config |
+|-------|--------|
+| DreaMS + HMCNF | `params_dreams_hmcnf.yaml` |
+| DreaMS + MLP | `params_dreams_mlp.yaml` |
+| SubformulaTransformer + HMCNF | `params_transformerformula_hmcnf.yaml` |
+| SubformulaTransformer + HMCNF (iceberg) | `params_transformerformula_hmcnf_iceberg.yaml` |
+| SubformulaTransformer + MLP | `params_transformerformula_mlp.yaml` |
+| SubformulaTransformer + MLP (iceberg) | `params_transformerformula_mlp_iceberg.yaml` |
+
+---
+
+## Evaluation
+
+Once test runs are complete, evaluate all paper-reported models:
+
+```bash
+python scripts/results/evaluate_test_results.py
+```
+
+Reports APmicro, APmacro, and Precision@k on the MSG test set (17,556 spectra) with `valid_canopus_idx` masking at the ClassyFire tier-3 (class) level.
+
+---
+
+## Acknowledgements
+
+This codebase is built upon [SpectraClassifiers](https://github.com/HassounLab/SpectraClassifiers) by Frederick Zhang, Yan Zhou Chen, and Soha Hassoun. MIST inference uses the pretrained checkpoint and preprocessing pipeline from [FRIGID](https://github.com/coleygroup/FRIGID) by Bohde et al. Models are trained and evaluated on the [MassSpecGym](https://github.com/roman-bushuiev/MassSpecGym) benchmark by Bushuiev et al.
+
+---
+
+## References
+
+Paper link here
+
+---
+
+## Contact
+
+Soha.Hassoun@tufts.edu

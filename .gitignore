@@ -1,0 +1,36 @@
+# Results
+results/
+
+# Checkpoints
+checkpoints/
+
+# Job scripts (keep templates and README)
+jobs/*.sh
+jobs/logs/
+
+# Logs
+logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Data (large files)
+data/canopus_full/
+data/canopus_spec/
+data/msgym/
+data/iceberg_runs/
+data/intermediate_nodes*.pkl
+
+# Environments
+*.egg-info/
+
+# Generated classyfire artifacts
+data/classyfire/*.pkl
+
+# Keep job templates and MIST inference script
+!jobs/train_template.sh
+!jobs/test_template.sh
+!jobs/mist_inference.sh
