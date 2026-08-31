@@ -130,7 +130,8 @@ def main(params):
                     monitor=monitor_name,
                     mode=monitor['mode'],
                     verbose=True,
-                    patience=params['early_stopping_patience']
+                    patience=params['early_stopping_patience'],
+                    check_on_train_epoch_end=False
                 )
                 callbacks.append(early_stopping)
         trainer = Trainer(
@@ -220,7 +221,8 @@ def main(params):
                     monitor=monitor_name,
                     mode=monitor['mode'],
                     verbose=True,
-                    patience=params['early_stopping_patience']
+                    patience=params['early_stopping_patience'],
+                    check_on_train_epoch_end=False
                 )
                 callbacks.append(early_stopping)
 
@@ -382,7 +384,8 @@ def main(params):
                 monitor=monitor_name,
                 mode=monitor['mode'],
                 verbose=True,
-                patience=params['early_stopping_patience']
+                patience=params['early_stopping_patience'],
+                check_on_train_epoch_end=False
             )
 
             callbacks.append(early_stopping)

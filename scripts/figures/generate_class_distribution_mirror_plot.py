@@ -23,7 +23,7 @@ for smile in train_smiles:
                 msg_counts[cls] = msg_counts.get(cls, 0) + 1
 
 # CANOPUS class counts (only for classes in MSG train)
-with open('data/canopus_full/labels.pkl', 'rb') as f:
+with open('data/canopus_filtered/labels.pkl', 'rb') as f:
     canopus_labels = pickle.load(f)
 
 canopus_counts = {cls: 0 for cls in msg_counts}

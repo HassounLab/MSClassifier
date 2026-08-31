@@ -209,7 +209,7 @@ def main(params):
                 classes_for_model = class_featurizer.get_superclass_names()
             else:
                 classes_for_model = class_featurizer.get_all_classes()
-            model = get_model(params["model"], params, all_subclasses=classes_for_model)
+            model = get_model(params["model"], params, all_subclasses=classes_for_model, all_cl_classes=classes_for_model)
     
     # Init trainer
     trainer = Trainer(

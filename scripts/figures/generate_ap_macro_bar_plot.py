@@ -30,8 +30,8 @@ from sklearn.metrics import average_precision_score
 from src.utils.eval import get_ontology_dict
 
 
-PREDS_STAGE2    = "results/20260630_mist_hmcnf_finetuned/preds.pkl"
-PREDS_STAGE1    = "results/20260630_mist_hmcnf_canopusonly/preds.pkl"
+PREDS_STAGE2    = "results/20260819_fp_stage2_hmcnf_filtered_eval/preds.pkl"
+PREDS_STAGE1    = "results/20260819_fp_stage1_hmcnf_filtered_eval/preds.pkl"
 CLASSYFIRE_JSON = "data/classyfire/classyfire.json"
 MSG_TSV         = "data/msgym/MassSpecGym.tsv"
 OBO_PATH        = "ChemOnt_2_1.obo"
@@ -229,10 +229,10 @@ LABEL_TREATMENT = {
     5:  "number",
     6:  "number",
     7:  "number",
-    8:  "two_line",
+    8:  "number",
     9:  "two_line",
-    10: "number",
-    11: "two_line",
+    10: "two_line",
+    11: "number",
     12: "two_line",
     13: "full",
     14: "full",

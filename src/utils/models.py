@@ -124,7 +124,7 @@ def get_model(model:str, params, all_subclasses=None, all_superclasses=None, all
                 **params
             )
         else:
-            model = MolecularClassModel(all_subclasses, **params)
+            model = MolecularClassModel(all_cl_classes, **params)
     else:
         raise Exception(f"Model {model} not implemented.")
 

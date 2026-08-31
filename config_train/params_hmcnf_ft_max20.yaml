@@ -40,4 +40,4 @@ log_every_n_steps: 250
 val_check_interval: 1.0
 
 df_test_path: null
-checkpoint_pth: 'results/20260623_fp_stage1_hmcnf/epoch=27-val_class_AP_sample=1.00.ckpt'
+checkpoint_pth: 'results/20260819_fp_stage1_hmcnf/epoch=11-val_class_AP_sample=1.00.ckpt'
