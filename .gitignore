@@ -34,3 +34,22 @@ data/classyfire/*.pkl
 !jobs/train_template.sh
 !jobs/test_template.sh
 !jobs/mist_inference.sh
+
+# Max-k dedup sweep configs (generated; see templates)
+config_train/params_hmcnf_ft_max*.yaml
+config_test/params_mist_hmcnf_ft_max*.yaml
+
+# Scratch perfect-FP sweep configs (generated; see templates)
+config_train/params_hmcnf_scratch_perfectfp_max*.yaml
+config_train/params_hmcnf_scratch_dedup_perfectfp.yaml
+config_train/params_hmcnf_scratch_full_perfectfp.yaml
+
+# Max-k fine-tuning sweep configs (generated; see templates)
+config_train/params_hmcnf_ft_max*.yaml
+config_test/params_mist_hmcnf_ft_max*.yaml
+config_train/params_hmcnf_ft_perfectfp*.yaml
+config_test/params_mist_hmcnf_ft_perfectfp*.yaml
+config_test/params_mist_hmcnf_perfectfp*.yaml
+config_test/params_hmcnf_scratch_*.yaml
+config_test/params_gcn_*.yaml
+config_test/params_mist_mlp_perfectfp*.yaml
