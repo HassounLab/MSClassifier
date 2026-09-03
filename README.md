@@ -1,7 +1,7 @@
-# HierarchicalSpectraClassifiers
-## Alexander Collins, Soha Hassoun
+# MSClassfier
+## Alexander Collins, Frederick Zhang, Yan Zhou Chen Soha Hassoun
 
-HierarchicalSpectraClassifiers contains the code used in [Paper Title Placeholder] for hierarchy-aware chemical classification from MS/MS mass spectra.
+MSClassfier contains the code used in [Paper Title Placeholder] for hierarchy-aware chemical classification from MS/MS mass spectra.
 
 ---
 ## Environment Setup
