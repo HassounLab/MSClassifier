@@ -106,7 +106,7 @@ def generate_cons_spec_formulas(pth, subformula_dir, output_dir):
     smiles_to_precursorFormula = dict(zip(data_by_smiles.index.tolist(), data_by_smiles['formula'].tolist()))
     # load subformulas
     subformulaLoader = data_utils.Subformula_Loader(spectra_view='SpecFormula', dir_path=subformula_dir)
-    id_to_spec = subformulaLoader(spec_data['identifier'].tolist())
+    id_to_spec = subformulaLoader(spec_data['identifier'].tolist(), spec_data['formula'].tolist(), spec_data['precursor_mz'].tolist())
 
     # combine spectra
     consensus_spectra = {}

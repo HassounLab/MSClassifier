@@ -3,8 +3,8 @@ import torch
 
 from massspecgym.models.base import Stage
 from massspecgym.models.retrieval.base import RetrievalMassSpecGymModel
-from src.utils.loss import MolClassLoss, HierarchyLoss
-from src.models.classifier_heads import HMCNFHead, get_classifier_head
+from src.utils.loss import MolClassLoss, HierarchyLoss, CHMCNNLoss
+from src.models.classifier_heads import HMCNFHead, CHMCNNHead, get_classifier_head
 import src.utils.models as model_utils
 
 import numpy as np
@@ -287,15 +287,16 @@ class MolecularClassModel(RetrievalMassSpecGymModel):
 
         batch_size = outputs['preds'].shape[0]
 
-        # total loss
-        self.log(
-            f'{stage.to_pref()}loss',
-            outputs['loss'],
-            batch_size=batch_size,
-            sync_dist=True,
-            prog_bar=True,
-            on_epoch=True,
-        )
+        # total loss — only log if ground truth is available
+        if outputs.get('loss') is not None and batch.get('mol_class') is not None and batch['mol_class'].sum() > 0:
+            self.log(
+                f'{stage.to_pref()}loss',
+                outputs['loss'],
+                batch_size=batch_size,
+                sync_dist=True,
+                prog_bar=True,
+                on_epoch=True,
+            )
 
         if self.result_dct['f_write'] is None and self.hparams['unsupervised_mol_path'] is not None:
             if not self.df_test_path:
@@ -409,14 +410,23 @@ class MolecularClassModelHierarchy(MolecularClassModel):
             class_rep_dict=class_rep_dict
         )
 
-        # Replace flat loss with hierarchical loss
-        self.mol_class_loss = HierarchyLoss(
-            level_weights=self.hparams['hmcnf_level_weights'],
-            loss_fn=self.hparams.get('loss_fn', 'bce'),
-            asl_gamma_neg=self.hparams.get('asl_gamma_neg', 4),
-            asl_gamma_pos=self.hparams.get('asl_gamma_pos', 0),
-            asl_margin=self.hparams.get('asl_margin', 0.05),
-        )
+        # Select loss based on head type
+        if self.hparams['head_type'] == 'chmcnn':
+            import pickle
+            with open(self.hparams['descendant_mask_pth'], 'rb') as _f:
+                _mask_data = pickle.load(_f)
+            self.mol_class_loss = CHMCNNLoss(
+                descendant_mask=_mask_data['mask'],
+                level_weights=self.hparams['hmcnf_level_weights'],
+            )
+        else:
+            self.mol_class_loss = HierarchyLoss(
+                level_weights=self.hparams['hmcnf_level_weights'],
+                loss_fn=self.hparams.get('loss_fn', 'bce'),
+                asl_gamma_neg=self.hparams.get('asl_gamma_neg', 4),
+                asl_gamma_pos=self.hparams.get('asl_gamma_pos', 0),
+                asl_margin=self.hparams.get('asl_margin', 0.05),
+            )
 
         level = self.hparams['eval_level']
         level_strata = {
@@ -439,9 +449,12 @@ class MolecularClassModelHierarchy(MolecularClassModel):
         else:
             rep = self.forward_spec(batch, stage)
 
-        # HMCNF head returns 3 or 4 outputs depending on use_intermediate_class_tier
+        # Head returns 3 or 4 outputs depending on head_type / use_intermediate
         head_out = self.mol_class_model(rep)
-        if self.use_intermediate:
+        if self.hparams['head_type'] == 'chmcnn':
+            # CHMCNNHead: (sc_mcm, cl_mcm, sub_mcm, h_scores)
+            sc_logits, cl_logits, sub_logits, int_logits = head_out
+        elif self.use_intermediate:
             sc_logits, int_logits, cl_logits, sub_logits = head_out
         else:
             sc_logits, cl_logits, sub_logits = head_out
@@ -474,7 +487,11 @@ class MolecularClassModelHierarchy(MolecularClassModel):
         pred, true = self._get_eval_level_preds(
             sc_logits, cl_logits, sub_logits, batch
         )
-        losses['preds'] = torch.sigmoid(pred).detach()
+        # CHMCNNHead outputs are already sigmoid-activated (MCM outputs)
+        if self.hparams['head_type'] == 'chmcnn':
+            losses['preds'] = pred.detach()
+        else:
+            losses['preds'] = torch.sigmoid(pred).detach()
         losses['true'] = true
 
         if stage == Stage.TEST:
@@ -648,7 +665,7 @@ class MolecularClassModelHierarchy(MolecularClassModel):
             outputs[pred_key],
             batch[true_key]
         ):
-            if self.hparams['test_sigmoid']:
+            if self.hparams['test_sigmoid'] and self.hparams['head_type'] != 'chmcnn':
                 curr_pred = torch.sigmoid(curr_pred)
 
             if mask is not None:

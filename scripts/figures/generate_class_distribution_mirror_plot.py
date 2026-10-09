@@ -46,7 +46,7 @@ ax.axhline(0, color='black', linewidth=0.5)
 ax.set_xlim(-1, len(classes))
 ax.set_yscale('symlog', linthresh=100)
 ax.set_xticks([])
-ax.set_ylabel('Samples per class (log scale)')
+ax.set_ylabel('Molecules per class (log scale)')
 ax.set_xlabel('ClassyFire classes (sorted by MassSpecGym frequency)')
 
 # Y axis labels
@@ -54,7 +54,7 @@ ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: r'$10^{%d}$' % round
 
 legend_elements = [
     Patch(facecolor='#2a78d6', edgecolor='none', label='MassSpecGym train'),
-    Patch(facecolor='#e34948', edgecolor='none', label='CANOPUS PubChem')
+    Patch(facecolor='#e34948', edgecolor='none', label='CANOPUS-Mol')
 ]
 
 ax.legend(handles=legend_elements, loc='upper right', framealpha=0.9)

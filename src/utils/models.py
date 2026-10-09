@@ -102,7 +102,7 @@ def get_model(model:str, params, all_subclasses=None, all_superclasses=None, all
     from src.models.downstream_task_module import MolecularClassModel, MolecularClassModelHierarchy
 
     if model == "MolClass":
-        if params.get('head_type', 'mlp') in ('hmcnf', 'gat_topdown', 'gat_bidir'):
+        if params.get('head_type', 'mlp') in ('hmcnf', 'gat_topdown', 'gat_bidir', 'chmcnn'):
             # Load fingerprint representations
             class_rep_dict = None
             if params.get('path_class_rep_dict') is not None:

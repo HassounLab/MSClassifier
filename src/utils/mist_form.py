@@ -64,7 +64,7 @@ def rdbe_filter(form_vec_list):
     return filter_inds
 
 def get_all_subsets_dense(
-    dense_formula, element_vectors
+    dense_formula, element_vectors, max_mass=None
 ) -> (np.ndarray, np.ndarray):
     """ Obtains all possible subformula of given parent formula that passes RDBE filter
 
@@ -83,8 +83,13 @@ def get_all_subsets_dense(
 
     vectorized_formula = []
     for nonzero_ind in non_zero:
+        max_count = dense_formula[nonzero_ind]
+        if max_mass is not None:
+            elem_mass = VALID_MONO_MASSES[nonzero_ind]
+            if elem_mass > 0:
+                max_count = min(max_count, int(max_mass / elem_mass))
         temp = element_vectors[nonzero_ind] * np.arange(
-            0, dense_formula[nonzero_ind] + 1
+            0, max_count + 1
         ).reshape(-1, 1)
         vectorized_formula.append(temp)
 
@@ -96,7 +101,7 @@ def get_all_subsets_dense(
     all_masses = cross_prod.dot(VALID_MONO_MASSES)
     return cross_prod, all_masses
 
-def get_all_subsets(chem_formula: str):
+def get_all_subsets(chem_formula: str, max_mass: float = None):
     """ Obtains all possible subformula of given parent formula that passes RDBE filter
 
     :param chem_formula: parent chemical formula which all subformulas are built from
@@ -108,7 +113,7 @@ def get_all_subsets(chem_formula: str):
     :rtype: np.array [N_num_formula]
     """
     dense_formula = formula_to_dense(chem_formula)
-    return get_all_subsets_dense(dense_formula, element_vectors=ELEMENT_VECTORS)
+    return get_all_subsets_dense(dense_formula, element_vectors=ELEMENT_VECTORS, max_mass=max_mass)
 
 def clipped_ppm(mass_diff: np.ndarray, parentmass: np.ndarray) -> np.ndarray:
     """ Calculates ppm of mass difference of theoretical formula to peak, but clips peak masses less than 200, assigning them to 200
@@ -147,7 +152,8 @@ def assign_subforms(form, spec, ion_type, mass_diff_thresh=15):
     Returns:
         dict: result stored into a dict
     """
-    cross_prod, masses = get_all_subsets(form)
+    max_peak_mass = spec[:, 0].max() if len(spec) > 0 else None
+    cross_prod, masses = get_all_subsets(form, max_mass=max_peak_mass)
     spec_masses, spec_intens = spec[:, 0], spec[:, 1]
 
     ion_masses = ion_to_mass[ion_type]

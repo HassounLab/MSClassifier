@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from massspecgym.models.base import Stage
 
 
@@ -236,5 +237,99 @@ class HierarchyLoss:
                 'cl_loss':  cl_loss.detach().item(),
                 'sub_loss': sub_loss.detach().item(),
             }
+
+        return total_loss, level_losses
+
+
+class CHMCNNLoss:
+    """
+    MCLoss from C-HMCNN (Giunchiglia & Lukasiewicz, NeurIPS 2020).
+
+    For each node A:
+        positive term: -y_A * log(max over true-positive descendants B of h_B)
+        negative term: -(1-y_A) * log(1 - MCM_A)
+
+    Reduces to standard BCE when no hierarchy violations exist.
+    Takes the same __call__ signature as HierarchyLoss for drop-in compatibility.
+    """
+
+    def __init__(self, descendant_mask, level_weights=(1.0, 1.0, 1.0), eps=1e-8):
+        """
+        descendant_mask: BoolTensor [n_total, n_total], M[i,j]=1 if j descendant of i
+        level_weights:   (w_sc, w_cl, w_sub) — kept for interface parity, applied post-slice
+        """
+        self.M            = descendant_mask.float()   # [n_total, n_total]
+        self.level_weights = level_weights
+        self.eps           = eps
+
+    def _mc_loss_flat(self, h_scores, mcm_scores, targets):
+        """
+        Compute MCLoss over a flat set of nodes.
+
+        h_scores:   [B, n_nodes] raw sigmoid outputs of h
+        mcm_scores: [B, n_nodes] MCM outputs (max over descendants)
+        targets:    [B, n_nodes] binary ground truth
+        returns:    scalar mean loss
+        """
+        eps = self.eps
+
+        # Positive term: for each node i, use max over true-positive descendants
+        # M_sub[i,j] = M[i,j] AND y[j]=1, then take max h[j] over those j
+        # targets: [B, n] -> [B, 1, n], M: [n, n] -> [1, n, n]
+        # masked_h: [B, n, n] where masked_h[b,i,j] = h[b,j] if j is pos descendant of i else 0
+        pos_desc_mask = self.M.unsqueeze(0) * targets.unsqueeze(1)   # [B, n, n]
+        max_pos_desc  = (pos_desc_mask * h_scores.unsqueeze(1)).max(dim=2).values  # [B, n]
+        # when no positive descendant exists, max_pos_desc=0 → clamp to eps
+        max_pos_desc  = max_pos_desc.clamp(min=eps)
+
+        pos_loss = -targets * torch.log(max_pos_desc.clamp(min=eps))
+        neg_loss = -(1.0 - targets) * torch.log((1.0 - mcm_scores).clamp(min=eps))
+
+        return (pos_loss + neg_loss).mean()
+
+    def __call__(self, sc_logits, cl_logits, sub_logits,
+                 sc_targets, cl_targets, sub_targets, fold,
+                 int_logits=None, int_targets=None):
+        """
+        Drop-in replacement for HierarchyLoss.__call__.
+
+        sc_logits / cl_logits / sub_logits here are MCM outputs (not raw logits).
+        h_scores must be passed as int_logits (repurposed slot) when head_type='chmcnn'.
+        See downstream_task_module for how these are routed.
+        """
+        # h_scores passed through int_logits slot (n_total flat vector)
+        h_scores = int_logits                                  # [B, n_total]
+        n_sc  = sc_logits.shape[1]
+        n_cl  = cl_logits.shape[1]
+
+        h_sc  = h_scores[:,  :n_sc]
+        h_cl  = h_scores[:,  n_sc:n_sc + n_cl]
+        h_sub = h_scores[:,  n_sc + n_cl:]
+
+        # Move M to same device as scores
+        M = self.M.to(h_scores.device)
+
+        # Slice M per tier — each tier's loss only needs its own submatrix
+        # but descendants can cross tiers, so we need the full n_total h_scores
+        # Reconstruct full mcm and h for the flat MCLoss call
+        mcm_full = torch.cat([sc_logits, cl_logits, sub_logits], dim=1)  # [B, n_total]
+        tgt_full = torch.cat([sc_targets, cl_targets, sub_targets], dim=1)
+
+        # Temporarily set M on self for the flat call
+        self.M = M
+        total_loss = self._mc_loss_flat(h_scores, mcm_full, tgt_full)
+
+        # Per-level losses for logging (standard BCE on MCM outputs)
+        def bce(pred, tgt):
+            tgt_f = tgt.float().clamp(0, 1)
+            return F.binary_cross_entropy(
+                pred.clamp(self.eps, 1 - self.eps), tgt_f
+            )
+
+        level_losses = {
+            'sc_loss':  bce(sc_logits,  sc_targets.float()).detach().item(),
+            'cl_loss':  bce(cl_logits,  cl_targets.float()).detach().item(),
+            'sub_loss': bce(sub_logits, sub_targets.float()).detach().item(),
+        }
 
         return total_loss, level_losses

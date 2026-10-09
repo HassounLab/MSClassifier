@@ -330,7 +330,7 @@ def main(params):
         head_type=params.get('head_type', 'mlp')
     )
 
-    if params.get('head_type', 'mlp') in ('hmcnf', 'gat_topdown', 'gat_bidir'):
+    if params.get('head_type', 'mlp') in ('hmcnf', 'gat_topdown', 'gat_bidir', 'chmcnn'):
         model = get_model(
             params['model'], params,
             all_subclasses=class_featurizer.get_subclass_names(),
@@ -410,7 +410,7 @@ def main(params):
 
     if params['use_class_bal']:
         mol_dataset = data_module.train_mol_class_dataset
-        if params.get('head_type', 'mlp') == 'hmcnf':
+        if params.get('head_type', 'mlp') in ('hmcnf', 'chmcnn'):
             ignorer = IgnoreConstantClassHierarchy(mol_dataset)
             (sc_pos, sc_neg), (cl_pos, cl_neg), (sub_pos, sub_neg) = ignorer()
             

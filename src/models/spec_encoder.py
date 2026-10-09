@@ -10,7 +10,8 @@ class SavedSpecEnc(nn.Module):
         super(SavedSpecEnc, self).__init__()
 
         with open(emb_path, 'rb') as f:
-            self.spec_id_to_rep =  pickle.load(f)
+            raw = pickle.load(f)
+            self.spec_id_to_rep = {k: v for k, v in raw.items()}
 
     def forward(self, spec_ids, device):
         reps = [torch.tensor(self.spec_id_to_rep[curr_spec_id]).reshape((1, -1)) for curr_spec_id in spec_ids]

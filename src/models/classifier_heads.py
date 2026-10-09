@@ -519,12 +519,27 @@ def get_classifier_head(head_type, params, n_superclass, n_class, n_subclass,
 
     head_type options:
         'hmcnf'         - HMCNFHead (dense skip trunk)
+        'chmcnn'        - CHMCNNHead (flat MLP + MCM coherence constraint)
         'gat_topdown'   - GATHeadTopDown
         'gat_bidir'     - GATHeadBidirectional
     """
+    import pickle
     in_dim = params['final_embedding_dim']
 
-    if head_type == 'hmcnf':
+    if head_type == 'chmcnn':
+        with open(params['descendant_mask_pth'], 'rb') as _f:
+            _mask_data = pickle.load(_f)
+        return CHMCNNHead(
+            in_dim=in_dim,
+            n_superclass=n_superclass,
+            n_class=n_class,
+            n_subclass=n_subclass,
+            dropout=params['hmcnf_dropout'],
+            h_size=params['hmcnf_h_size'],
+            descendant_mask=_mask_data['mask'],
+        )
+
+    elif head_type == 'hmcnf':
         return HMCNFHead(
             in_dim=in_dim,
             n_superclass=n_superclass,
@@ -559,3 +574,62 @@ def get_classifier_head(head_type, params, n_superclass, n_class, n_subclass,
         raise Exception(f"Unknown head_type: {head_type}. "
                         f"Choose from 'hmcnf', 'gat_topdown', 'gat_bidir'.")
 
+
+
+class CHMCNNHead(nn.Module):
+    """
+    C-HMCNN(h) classifier head: flat MLP + Max Constraint Module (MCM).
+
+    h produces raw sigmoid scores for all nodes (superclass + class + subclass).
+    MCM sets each node's output score = max over its descendants' h scores,
+    guaranteeing hierarchy coherence by construction at inference.
+
+    Reference: Giunchiglia & Lukasiewicz, NeurIPS 2020.
+    """
+
+    def __init__(self, in_dim, n_superclass, n_class, n_subclass,
+                 dropout, h_size, descendant_mask):
+        super().__init__()
+
+        self.dropout   = dropout
+        self.n_sc      = n_superclass
+        self.n_cl      = n_class
+        self.n_sub     = n_subclass
+        n_total        = n_superclass + n_class + n_subclass
+
+        # Flat MLP — no tier structure, one output per node across all tiers
+        self.fc1 = nn.Linear(in_dim, h_size)
+        self.bn1 = nn.BatchNorm1d(h_size)
+        self.fc2 = nn.Linear(h_size, h_size)
+        self.bn2 = nn.BatchNorm1d(h_size)
+        self.out = nn.Linear(h_size, n_total)
+
+        # M[i, j] = 1 if j is a descendant of i (including i itself)
+        # Registered as buffer so it moves with .to(device) automatically
+        self.register_buffer('M', descendant_mask.float())   # [n_total, n_total]
+
+    def forward(self, x):
+        """
+        x: [B, in_dim]
+        returns: (sc_mcm, cl_mcm, sub_mcm, h_scores)
+            sc_mcm, cl_mcm, sub_mcm  - MCM outputs per tier, for eval / MCLoss negative term
+            h_scores                  - raw sigmoid outputs of h, for MCLoss positive term
+        """
+        training = self.training
+
+        h = F.dropout(self.bn1(F.relu(self.fc1(x))),
+                      p=self.dropout, training=training)
+        h = F.dropout(self.bn2(F.relu(self.fc2(h))),
+                      p=self.dropout, training=training)
+        h_scores = torch.sigmoid(self.out(h))               # [B, n_total]
+
+        # MCM: score_i = max over descendants j of h_scores_j
+        # M: [n_total, n_total], h_scores: [B, n_total]
+        # broadcast: [1, n_total, n_total] * [B, 1, n_total] -> [B, n_total, n_total]
+        mcm = (self.M.unsqueeze(0) * h_scores.unsqueeze(1)).max(dim=2).values  # [B, n_total]
+
+        sc_mcm  = mcm[:,  :self.n_sc]
+        cl_mcm  = mcm[:,  self.n_sc:self.n_sc + self.n_cl]
+        sub_mcm = mcm[:,  self.n_sc + self.n_cl:]
+
+        return sc_mcm, cl_mcm, sub_mcm, h_scores

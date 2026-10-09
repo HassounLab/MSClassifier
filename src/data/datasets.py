@@ -920,7 +920,7 @@ class MolClassDataset(Dataset):
         for entry in batch:
             del entry['mol_class_idx']
 
-        if head_type in ('hmcnf', 'gat_topdown', 'gat_bidir'):
+        if head_type in ('hmcnf', 'gat_topdown', 'gat_bidir', 'chmcnn'):
             def _build_level_vec(key, n_classes):
                 idxs = [entry.pop(key) for entry in batch]
                 counts = torch.tensor([len(x) for x in idxs])
@@ -1081,7 +1081,7 @@ class FPLabelDataset(Dataset):
         identifiers = [entry['identifier'] for entry in batch]
         collated_batch['identifier'] = identifiers
 
-        if head_type in ('hmcnf', 'gat_topdown', 'gat_bidir'):
+        if head_type in ('hmcnf', 'gat_topdown', 'gat_bidir', 'chmcnn'):
             def _build_level_vec(key, n_classes):
                 idxs = [entry[key] for entry in batch]
                 counts = torch.tensor([len(x) for x in idxs])
@@ -1112,11 +1112,17 @@ class MistFPLabelDataset(Dataset):
         msgym = pd.read_csv(msgym_tsv_pth, sep='\t', usecols=['identifier', 'smiles', 'fold'])
         fold_df = msgym[msgym['fold'] == fold]
 
-        fold_df = fold_df[fold_df['identifier'].isin(mist_keys)]
+        fold_df["identifier"] = fold_df["identifier"].astype(str)
+        fold_df = fold_df[fold_df["identifier"].isin(mist_keys)]
 
         smile_to_spec_ids = fold_df.groupby('smiles')['identifier'].apply(list).to_dict()
-        strata.setUp(smile_to_spec_ids)
-        self.strata = strata
+        try:
+            strata.setUp(smile_to_spec_ids)
+            self.strata = strata
+            self.has_strata = True
+        except Exception:
+            self.strata = None
+            self.has_strata = False
 
         self.identifier_to_smiles = dict(zip(fold_df['identifier'], fold_df['smiles']))
         self.identifiers = list(self.identifier_to_smiles.keys())
@@ -1138,22 +1144,28 @@ class MistFPLabelDataset(Dataset):
 
     def __getitem__(self, idx):
         identifier = self.identifiers[idx]
-        smile = self.identifier_to_smiles[identifier]
-        strata_list = self.strata.get_strata_by(smile=smile)
-
         item = {'identifier': identifier}
-        item['mol_class_idx'] = [self.strata_to_idx[s] for s in strata_list if s in self.strata_to_idx]
-        item['sc_class_idx']  = [self.sc_strata_to_idx[s] for s in strata_list if s in self.sc_strata_to_idx]
-        item['cl_class_idx']  = [self.cl_strata_to_idx[s] for s in strata_list if s in self.cl_strata_to_idx]
-        item['sub_class_idx'] = [self.sub_strata_to_idx[s] for s in strata_list if s in self.sub_strata_to_idx]
-        if self.has_intermediate_tier:
-            item['int_class_idx'] = [
-                self.int_strata_to_idx[self.class_to_intermediate[s]]
-                for s in strata_list
-                if s in self.cl_strata_to_idx and s in self.class_to_intermediate
-                and self.class_to_intermediate[s] in self.int_strata_to_idx
-            ]
+        if self.has_strata:
+            smile = self.identifier_to_smiles[identifier]
+            strata_list = self.strata.get_strata_by(smile=smile)
+            item['mol_class_idx'] = [self.strata_to_idx[s] for s in strata_list if s in self.strata_to_idx]
+            item['sc_class_idx']  = [self.sc_strata_to_idx[s] for s in strata_list if s in self.sc_strata_to_idx]
+            item['cl_class_idx']  = [self.cl_strata_to_idx[s] for s in strata_list if s in self.cl_strata_to_idx]
+            item['sub_class_idx'] = [self.sub_strata_to_idx[s] for s in strata_list if s in self.sub_strata_to_idx]
+            if self.has_intermediate_tier:
+                item['int_class_idx'] = [
+                    self.int_strata_to_idx[self.class_to_intermediate[s]]
+                    for s in strata_list
+                    if s in self.cl_strata_to_idx and s in self.class_to_intermediate
+                    and self.class_to_intermediate[s] in self.int_strata_to_idx
+                ]
+            else:
+                item['int_class_idx'] = []
         else:
+            item['mol_class_idx'] = []
+            item['sc_class_idx']  = []
+            item['cl_class_idx']  = []
+            item['sub_class_idx'] = []
             item['int_class_idx'] = []
         return item
 

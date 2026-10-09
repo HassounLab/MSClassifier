@@ -269,7 +269,7 @@ class MolClassStrata(ABC):
         elif smile is not None:
             curr_smile = smile
 
-        class_list = self.smile_to_class[curr_smile]
+        class_list = self.smile_to_class.get(curr_smile, [])
 
         return class_list
 
