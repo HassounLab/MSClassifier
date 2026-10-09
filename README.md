@@ -1,5 +1,5 @@
-# MSClassfier
-## Alexander Collins, Frederick Zhang, Yan Zhou Chen Soha Hassoun
+# MSClassifier
+## Alexander Collins, Yan Zhou Chen, Frederick Zhang, Soha Hassoun
 
 MSClassfier contains the code used in [Paper Title Placeholder] for hierarchy-aware chemical classification from MS/MS mass spectra.
 
@@ -275,6 +275,22 @@ python scripts/results/evaluate_test_results.py
 
 Reports APmicro, APmacro, and Precision@k on the MSG test set (17,556 spectra) with `valid_canopus_idx` masking at the ClassyFire tier-3 (class) level.
 
+---
+
+## Case Study (Tinte et al.)
+
+Scripts for the case study are in `scripts/casestudy/`. The pipeline proceeds as follows:
+
+1. **Data acquisition** — Download the Tinte et al. MGF and feature table from GNPS (MassIVE MSV000089083)
+2. **PubChem lookup** (`pubchem_lookup.py`) — Map compound names to InChIKey via PubChem, retrieve ClassyFire annotations from the CANOPUS dataset by InChIKey
+3. **Match annotations** (`match_annotations.py`) — Match manual compound annotations (Tables S1/S2 of Tinte et al.) to GNPS scan IDs, generate subformula JSONs for the matched spectra
+4. **Formula annotation** (`jobs/job_buddy_tinte.sh`) — Run BUDDY on all positive-mode spectra to assign molecular formulas
+5. **Build MIST inputs**
+   - `build_subformulas_manual.py` — pack manual-annotation subformulas into MIST dataset format
+   - `build_subformulas_buddy.py` — pack BUDDY-annotated subformulas, excluding the manual scan IDs
+   - `combine_datasets.py` — merge the two datasets
+   - `build_ground_truth.py` — resolve ClassyFire ground-truth labels
+6. **MSClassifier predictions** - generate per-spectra predictions via MIST inference and a test job utilizing a trained model checkpoint
 ---
 
 ## Acknowledgements
