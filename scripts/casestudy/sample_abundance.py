@@ -13,15 +13,15 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 PREDS = {
-    1: 'results/20260923_20260922_casestudy_mist_hmcnf_canopusonly_combined/preds.pkl',
-    2: 'results/20260923_20260922_casestudy_mist_hmcnf_finetuned_combined/preds.pkl',
+    1: 'results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl',
+    2: 'results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl',
 }
 GNPS_TABLE = 'data/casestudy_bio/pos/GnpsTable_0_20215191223.txt'
 META_FILE  = 'data/casestudy_bio/pos/metadata.txt'
-OUT_TSV    = 'results/casestudy_bio_class_abundance_by_group.tsv'
-OUT_PLOT   = 'results/casestudy_bio_class_abundance_plot.png'
-OUT_TSV2   = 'results/casestudy_bio_class_meanintensity_by_group.tsv'
-OUT_PLOT2  = 'results/casestudy_bio_class_meanintensity_plot.png'
+OUT_TSV    = 'results/casestudy_class_abundance_by_group.tsv'
+OUT_PLOT   = 'results/casestudy_class_abundance_plot.png'
+OUT_TSV2   = 'results/casestudy_class_meanintensity_by_group.tsv'
+OUT_PLOT2  = 'results/casestudy_class_meanintensity_plot.png'
 
 GROUP_ORDER = ['C_N', 'C_D', 'S_N', 'S_D', 'F_N', 'F_D']
 GROUP_LABELS = {
@@ -51,9 +51,9 @@ parser.add_argument('--threshold', type=float, default=0.5)
 parser.add_argument('--top_n', type=int, default=25)
 parser.add_argument('--min_features', type=int, default=5)
 parser.add_argument('--s1_pkl', type=str,
-    default='results/20260923_20260922_casestudy_mist_hmcnf_canopusonly_combined/preds.pkl')
+    default='results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl')
 parser.add_argument('--s2_pkl', type=str,
-    default='results/20260923_20260922_casestudy_mist_hmcnf_finetuned_combined/preds.pkl')
+    default='results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl')
 parser.add_argument('--gnps_table', type=str,
     default='data/casestudy_bio/pos/GnpsTable_0_20215191223.txt')
 parser.add_argument('--meta_file', type=str,

@@ -1,4 +1,5 @@
 import re
+import warnings
 import numpy as np
 
 from rdkit import Chem
@@ -152,6 +153,12 @@ def assign_subforms(form, spec, ion_type, mass_diff_thresh=15):
     Returns:
         dict: result stored into a dict
     """
+    # MIST expects relative intensities (base peak = 1) and uses them as given at inference.
+    # Raw counts are detected and rescaled by the base peak of this (full) spectrum.
+    spec = np.array(spec, dtype=float, copy=True)
+    if len(spec) > 0 and spec[:, 1].max() > 1:
+        warnings.warn('assign_subforms: intensities > 1 (raw counts) detected; rescaling to base peak = 1')
+        spec[:, 1] = spec[:, 1] / spec[:, 1].max()
     max_peak_mass = spec[:, 0].max() if len(spec) > 0 else None
     cross_prod, masses = get_all_subsets(form, max_mass=max_peak_mass)
     spec_masses, spec_intens = spec[:, 0], spec[:, 1]

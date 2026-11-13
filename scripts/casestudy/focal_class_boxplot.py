@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-PREDS_PATH = 'results/20260923_20260922_casestudy_mist_hmcnf_finetuned_combined/preds.pkl'
+PREDS_PATH = 'results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl'
 GNPS_TABLE = 'data/casestudy_bio/pos/GnpsTable_0_20215191223.txt'
 OUT_PDF = 'figures/casestudy_bio_focal_class_boxplot.pdf'
 OUT_PNG = 'figures/casestudy_bio_focal_class_boxplot.png'
@@ -17,8 +17,8 @@ THRESHOLD = 0.5
 TARGET_CLASSES = [
     'Fatty Acyls',
     'Carboxylic acids and derivatives',
-    'Steroids and steroid derivatives',
-    'Phenol ethers',
+    'Prenol lipids',
+    'Glycerophospholipids',
 ]
 
 GROUP_ORDER = ['C_N', 'C_D', 'S_N', 'S_D', 'F_N', 'F_D']

@@ -29,29 +29,26 @@ N_PRED = 4307
 # (class_name, gt_pct, s2_pct)
 # Union of top-15 predicted + GT top-15 extras, de-duped
 DATA = [
-    # Top-15 by S2 predicted abundance
-    ("Organooxygen compounds",           85.9,  56.1),
-    ("Organic oxides",                   81.2,  29.0),
-    ("Carboxylic acids and derivatives", 62.5,   9.5),
-    ("Benzene and substituted derivs.",  59.4,   7.2),
-    ("Phenols",                          56.2,   7.6),
-    ("Organonitrogen compounds",         25.0,  35.9),
-    ("Heteroaromatic compounds",         26.6,  25.4),
-    ("Azacyclic compounds",              12.5,  25.5),
-    ("Fatty Acyls",                      37.5,   1.5),
-    ("Oxacyclic compounds",              21.9,  11.1),
-    ("Cinnamic acids and derivatives",   35.9,   0.0),
-    ("Naphthalenes",                      4.7,  12.0),
-    ("Pyridines and derivatives",         0.0,   9.5),
-    ("Unsaturated hydrocarbons",          3.1,   7.7),
-    ("Quinolines and derivatives",        0.0,   4.7),
-    # GT top-15 extras not in top-15 predicted
-    ("Benzopyrans",                      17.2,   2.9),
-    ("Pyrans",                           17.2,   1.8),
-    ("Hydroxy acids and derivatives",    17.2,   0.4),
-    ("Flavonoids",                       15.6,   0.4),
-    ("Vinylogous acids",                 15.6,   2.6),
-    ("Azoles",                            7.8,   3.8),
+    # Top-15 by predicted abundance (CANOPUS-only model = official MSClassifier, 2026-10-23 rerun)
+    ("Organooxygen compounds",           85.9,  88.8),
+    ("Organic oxides",                   81.2,  81.8),
+    ("Organonitrogen compounds",         25.0,  54.4),
+    ("Carboxylic acids and derivatives", 62.5,  53.9),
+    ("Oxacyclic compounds",              21.9,  51.7),
+    ("Benzene and substituted derivs.",  59.4,  37.1),
+    ("Azacyclic compounds",              12.5,  35.5),
+    ("Heteroaromatic compounds",         26.6,  35.0),
+    ("Oxanes",                            7.8,  23.1),
+    ("Fatty Acyls",                      37.5,  18.5),
+    ("Benzopyrans",                      17.2,  17.9),
+    ("Phenols",                          56.2,  17.8),
+    ("Phenol ethers",                    12.5,  16.5),
+    ("Pyrans",                           17.2,  16.1),
+    ("Vinylogous acids",                 15.6,  11.1),
+    # GT top-15 classes not in the predicted top-15
+    ("Cinnamic acids and derivatives",   35.9,   1.1),
+    ("Hydroxy acids and derivatives",    17.2,   2.5),
+    ("Flavonoids",                       15.6,   5.7),
 ]
 
 # Sort by GT pct descending (largest GT at top in horizontal chart)

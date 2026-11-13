@@ -1,0 +1,154 @@
+
+# Experiment setup 
+job_key: ''                                             
+run_name: 'sf_mlp_eval'
+run_details: ""                                         # unknown usage
+seed: 0                                                 
+
+
+# load checkpoints
+checkpoint_pth: 'results/20261013_sf_mlp/epoch=17-val_loss=0.02.ckpt'
+                                                                                                                                                                      
+checkpoint_spec_pth: null                              # path to ckpt file, will extract only the spectra encoder weights only, overwrites loads from checkpoint_pth
+checkpoint_mol_pth:  null                              # path to ckpt file, will extract only the molecule encoder weights only, overwrites loads from checkpoint_pth
+checkpoint_class_pth: null                             # path to ckpt file, will extract only the class decoder weights only, overwrites loads from checkpoint_pth
+                                                                                                                                                                      
+load_spec: True                                       # will spectra encoder checkpoint weights be loaded
+load_mol: False                                         # will molecule encoder checkpoint weights be loaded
+load_class: True                                       # will class decoder checkpoint weight be loaded
+
+
+# Class weighting
+class_weight_path: "data/msgym/class_wts_spec.pkl"      # path to file containing frequency of each class in training for class balancing
+save_class_weight: False                               # re-calc and save to `class_weight_path` the re-calculated class frequencies
+load_class_weight: True                                # don't calculate and use frequencies of each class form file
+use_class_bal: True                                    # Set True to ignore predictions on classes unseen in training during inference
+
+# Training setup
+max_epochs: 200 # 1M                                    # number of epochs to run
+accelerator: 'gpu'                                      # device to run on
+devices: [0]                                            # gpu devices to use. For constrastive loss with K, number of devices D must equal batch_size/K 
+log_every_n_steps:  250                                  # how many iterations before trainer will bother storing current train/validation loss at that iteration for final epoch mean
+val_check_interval: 1.0                                 # should validation loss be calculated at intervals before train epoch is fully calculated, at 1.0: only calculate validation loss at end of train epoch
+
+# Data paths
+dataset_pth: "data/msgym/MassSpecGym.tsv"          # path to spectra tsv file, or list of multipel folders containing spectra tsv files
+subformula_dir_pth: "data/msgym/subformulae_default/"     # path to folder containing peak subformulas, or list of multiple folders containing peak subformulas
+split_pth: null # 'data/msgym/va_split.tsv'     # path to pickle of splits
+fp_dir_pth: "data/msgym/ecfp_2_2048.pkl"            # path to cached fingerprints of molecules
+path_classes: null # path to pickle specifying which subset of classes to use in training
+
+classyfire_pth: "data/classyfire/classyfire.json"
+canopus_unsupervised_structures: "data/canopus_spec/structures.tsv"
+formula_candidate_pth: "data/msgym/cand_formula_class.tsv"
+peak_count_pth: 'data/msgym/peak_count.pkl'
+
+dreams_ckpt_pth: 'results/pretrained_reps/dreams.ckpt'
+dreams_rep_pth: 'results/pretrained_reps/dreams_emb.pkl' # path to saved DreaMS representaiton of each spectra
+chem_ont_pth: 'ChemOnt_2_1.obo'
+
+class_tier: 3                     # ontology level to do classification on (1: kingdom, 2: superclass, 3: class, 4: subclass, ...)
+equal_iceberg: False              # samples ICEBERG equally with MSGym (both ICEBERG and MSGYM must be loaded in dataset_pth and subformula_dir_pth)
+gym_batch_size: 64                # size of gym batch to sample along with ICEBERG batch when `equal_iceberg=True`
+
+# General hyperparameters
+batch_size: 64 
+lr: 1.0e-4 
+weight_decay: 0.0 
+contr_temp: 0.05
+early_stopping_patience: 10     # how many epochs of no improvement in validation loss is tolerated before it will early stop
+loss_strategy: 'static'         # strategy to change loss weights over epochs: (static: don't change) (linear: linear change from start->end over each epoch) (manual: increment weight by fixed amount on each epoch)
+num_workers: 5                                         # parallel workers used in getitem and collate
+
+
+############################## Data transforms ##############################
+# - Spectra 
+spectra_view: SpecFormula           # {BinnedSpectra, SpecBinnerLog, SpecFormula, SpecFormulaMz, SpecMzIntTokens}
+max_mz: 1000
+bin_width: 1
+
+# 2. SpecFormula
+element_list: ['H', 'C',  'O', 'N', 'P', 'S', 'Cl', 'F', 'Br', 'I', 'B', 'As', 'Si', 'Se']    # allowed elements in subformula, and consequentally also full formula
+add_intensities: True                                                                         # include intensities when tokenizing by formula (???)
+use_valence: False
+
+# - Molecule
+molecule_view: "MolGraph"               # {MolGraph}, enocde as a graph
+atom_feature: 'full'                    # {light, full, medium}, amount of node features to use
+bond_feature: 'full'                    # {light, full}, amount of edge features to use
+
+use_prec_mz: True                       # include precursor m/z as another feature
+############################## Views ##############################
+
+# fp prediction/usage
+use_fp: False                            # add fingerprint view
+fp_size: 2048                           # number of bits in fingerprints
+fp_radius: 2                            # radius of fingerprint
+fp_dropout: 0.4                         # dropout to use in fingerprint decoder (encoder uses 0 dropout)
+
+mol_class_wt: 1.0
+align_wt: 1
+
+mol_to_class: False     # use molecule to predict molecular class or not
+freeze_enc: False
+freeze_dec: False
+
+unsupervised_mol_path: null
+
+strata_mode: "mol_class" # "mol_class", "smiles", "mol_class_vec"
+unique_mol: False
+
+concat_dreams: False
+class_loss: "bce" # "bce", "cos", "rank", "focal", "worst"
+
+
+############################## Task and model ##############################
+task: 'retrieval'                       
+spec_enc: 'Transformer_Formula'                      # {MLP_BIN, Transformer_Formula, Transformer_MzInt, Dreams_Saved, DreaMS, DreaMS_Formula}, spectra encoder model
+mol_enc: "GNN"                          # {GNN, FP}, molecular encoder model
+model:  "MolClass"          
+log_only_loss_at_stages: []             # specifies logging will evaluate loss but not evaluataion metrics at given stages: {train, val, test, none}
+df_test_path: null                        # path to save ranks produced when running test set, defaults to preds.pkl
+
+# - Spectra MLP
+mlp_dims: [256]
+
+# - Spectra encoder
+final_embedding_dim: 512                   # embedding dimension of spectra to contrast
+fc_dropout: 0.4
+
+# - Spectra Token encoder
+hidden_dims: [64, 128]                  # mlp hidden dims to map input m/z, intensity token into hidden_dims, with last dim of hidden_dims feed into d_model of transformer
+mz_ff: 128
+mz_num_layers: 2
+peak_dropout: 0.2                       # dropout on MLP to map input tokens into peak embs
+
+# - Formula-based spec encoders
+formula_dropout: 0.2                    # dropout on MLP to map formula tokens into peak embs
+formula_dims: [128, 128]              # mlp hidden dims to map input formula, intensity into hidden_dims, with last dim of hidden_dims feed into d_model to transformer
+formula_nheads: 8
+formula_num_layers: 2
+formula_ff: 128                         # 2048
+cross_attn_heads: 2                     # ???
+use_cls: True                           # has a cls token in trasnformer
+
+# -- GAT params
+attn_heads: [12,12,12]                  # GAT attention heads on each layer
+
+# - Molecule encoder (GNN)
+gnn_channels: [128, 128, 128] # old: [256, 256, 256]              # dimension of each layer
+gnn_type: "gcn"                         # {gcn, gat}
+num_gnn_layers: 3                       
+gnn_hidden_dim: 64                      # hidden layer size of MLP to apply after gnn, (this is followed by another MLP to reach embedding dim)
+gnn_dropout: 0.3                        # dropout on each layer
+mol_vae_dec_dims: [256, 256, 128]
+
+# - Class Decoder
+use_attn_class: False
+class_decoder_dims: [] 
+class_decoder_dropout: 0.3
+test_sigmoid: True
+
+# - VAE
+mol_vae_enc_dims: [256, 64, 32]
+mol_vae_dec_dims: [32, 64, 256]

@@ -4,6 +4,24 @@
 MSClassfier contains the code used in [Paper Title Placeholder] for hierarchy-aware chemical classification from MS/MS mass spectra.
 
 ---
+## Repository layout
+
+```
+train.py, test.py          training and inference entry points (read configs/params_*.yaml as base defaults)
+configs/                   base default parameters (params_train.yaml, params_test.yaml)
+config_train/              one training config per reported model -> <stem>.yaml
+config_test/               one test config per reported evaluation -> <test stem>.yaml
+jobs/                      SLURM templates (see jobs/README.md)
+scripts/
+  data_build/              building the training data, class fingerprints, descendant mask, MIST inference
+  results/                 evaluate_test_results.py: every reported classification number (point estimates + 95% CIs)
+  retrieval/               class-filtered molecular retrieval and the retrieval example figure
+  casestudy/               Tinte et al. case study: data preparation, evaluation, statistics, figures
+  figures/                 dataset figure (class distribution)
+src/                       models, data loading and evaluation code
+ChemOnt_2_1.obo            ClassyFire ontology
+```
+---
 ## Environment Setup
 
 Two separate environments are required and cannot be merged.
@@ -35,12 +53,12 @@ pip install "git+https://github.com/HassounLab/SpectraClassifiers@msgym_setup#eg
 Set `PYTHONPATH`:
 
 ```bash
-export PYTHONPATH=/path/to/HierarchicalSpectraClassifiers:$PYTHONPATH
+export PYTHONPATH=/path/to/MSClassfier:$PYTHONPATH
 ```
 
 ### frigid\_env (MIST inference only)
 
-`requirements.txt` is located in the FRIGID repo root. Requires Python 3.12. Clone FRIGID alongside HierarchicalSpectraClassifiers:
+`requirements.txt` is located in the FRIGID repo root. Requires Python 3.12. Clone FRIGID alongside this repository:
 
 ```bash
 git clone --no-local https://github.com/coleygroup/FRIGID.git
@@ -97,13 +115,14 @@ Outputs `data/canopus_full/fp_emb.pkl` and `data/canopus_full/labels.pkl`.
 
 ### Class representative fingerprints
 
-Generate per-class mean fingerprint embeddings used to initialize HMCNF class nodes:
+Generate per-class mean fingerprint embeddings used to initialize GAT class nodes:
 
 ```bash
-python scripts/data_build/generate_class_fingerprints.py
+python scripts/data_build/generate_class_rep_dict_canopus.py --output_pth data/classyfire/class_rep_dict_canopus.pkl --n_bits 512 --radius 2 --train_frac 0.95 --seed 0
+python scripts/data_build/generate_class_fingerprints.py --fp_bits 512 --output_pth data/classyfire/class_rep_dict_msgym_512.pkl
 ```
 
-Outputs `data/classyfire/class_rep_dict.pkl`.
+Outputs `data/classyfire/class_rep_dict_canopus.pkl` (GAT Stage 1) and `data/classyfire/class_rep_dict_msgym_512.pkl` (GAT Stage 2).
 
 ### MIST fingerprint predictions
 
@@ -130,7 +149,7 @@ Run inference with `frigid_env` active:
 
 ```bash
 source ~/envs/frigid_env/bin/activate
-python run_mist_inference.py \
+python /path/to/MSClassfier/scripts/data_build/run_mist_inference.py \
     --frigid-root /path/to/FRIGID \
     --data-dir /path/to/FRIGID/data/msg \
     --checkpoint /path/to/FRIGID/checkpoints/mist_msg.pt \
@@ -170,16 +189,16 @@ The `MAX_PER_MOLECULE` list at the top of the script controls which levels are g
 
 ## Training
 
-With `ms2class_env` active from the repo root. All configs are in `configs/config_train/`.
+With `ms2class_env` active from the repo root. All configs are in `config_train/`.
 
 ```bash
-python train.py --param_pth configs/config_train/<config_name>.yaml
+python train.py --param_pth config_train/<config_name>.yaml
 ```
 
 On SLURM:
 
 ```bash
-sbatch jobs/job_train_<model>.sh
+sbatch jobs/train_<model>.sh
 ```
 
 See `jobs/README.md` for instructions on creating job scripts from the provided templates.
@@ -190,78 +209,77 @@ Trained on ~1M CANOPUS PubChem structures using RDKit-computed Morgan fingerprin
 
 | Model | Config |
 |-------|--------|
-| HMCNF | `params_hmcnf_canopusonly.yaml` |
-| MLP | `params_mlp_canopusonly.yaml` |
+| HMCNF | `hmcnf_s1.yaml` |
+| MLP | `mlp_s1.yaml` |
 
 ### MassSpecGym fine-tuned classifiers
 
-Fine-tuned from a CANOPUS-pretrained checkpoint using MIST-predicted fingerprints on MSG training spectra. Set `pretrained_model_path` in the config to the CANOPUS-pretrained checkpoint before running.
+Fine-tuned from a CANOPUS-pretrained checkpoint using RDKit-computed fingerprints of the MSG training molecules. Set `checkpoint_pth` in the config to the CANOPUS-pretrained checkpoint before running.
 
 | Model | Config |
 |-------|--------|
-| HMCNF | `params_hmcnf_msgfinetune.yaml` |
-| MLP | `params_mlp_msgfinetune.yaml` |
+| HMCNF | `hmcnf_s2.yaml` |
+| MLP | `mlp_s2.yaml` |
 
 ### MassSpecGym-only classifiers
 
-Trained directly on MSG training spectra using MIST-predicted fingerprints, without CANOPUS pretraining.
+Trained directly on RDKit-computed fingerprints of the MSG training molecules, without CANOPUS pretraining.
 
 | Model | Config |
 |-------|--------|
-| HMCNF | `params_hmcnf_msgonly.yaml` |
-| MLP | `params_mlp_msgonly.yaml` |
+| HMCNF | `hmcnf_msgonly.yaml` |
 
 ### Spectral encoder baselines
 
 | Model | Config |
 |-------|--------|
-| DreaMS + HMCNF | `params_dreams_hmcnf.yaml` |
-| DreaMS + MLP | `params_dreams_mlp.yaml` |
-| SubformulaTransformer + HMCNF | `params_transformerformula_hmcnf.yaml` |
-| SubformulaTransformer + HMCNF (iceberg) | `params_transformerformula_hmcnf_iceberg.yaml` |
-| SubformulaTransformer + MLP | `params_transformerformula_mlp.yaml` |
-| SubformulaTransformer + MLP (iceberg) | `params_transformerformula_mlp_iceberg.yaml` |
+| DreaMS + HMCNF | `dreams_hmcnf.yaml` |
+| DreaMS + MLP | `dreams_mlp.yaml` |
+| SubformulaTransformer + HMCNF | `sf_hmcnf.yaml` |
+| SubformulaTransformer + HMCNF (iceberg) | `sfsd_hmcnf.yaml` |
+| SubformulaTransformer + MLP | `sf_mlp.yaml` |
+| SubformulaTransformer + MLP (iceberg) | `sfsd_mlp.yaml` |
 
 ---
 
 ## Testing
 
-All test configs are in `configs/config_test/`. Set `checkpoint_pth` in the test config to the best checkpoint from training before running. Checkpoints are saved in `results/<run_name>/`.
+All test configs are in `config_test/`. Set `checkpoint_pth` in the test config to the best checkpoint from training before running. Checkpoints are saved in `results/<date>_<run_name>/`.
 
 ```bash
-python test.py --param_pth configs/config_test/<config_name>.yaml
+python test.py --param_pth config_test/<config_name>.yaml
 ```
 
 On SLURM:
 
 ```bash
-sbatch jobs/job_test_<model>.sh
+sbatch jobs/test_<model>.sh
 ```
 
 ### CANOPUS-pretrained classifiers
 
 | Model | Config |
 |-------|--------|
-| HMCNF | `params_fp_stage1_mist_eval_hmcnf.yaml` |
-| MLP | `params_fp_stage1_mist_eval_mlp.yaml` |
+| HMCNF | `mist_hmcnf_s1.yaml` |
+| MLP | `mist_mlp_s1.yaml` |
 
 ### MassSpecGym fine-tuned classifiers
 
 | Model | Config |
 |-------|--------|
-| HMCNF | `params_fp_stage2_mist_eval_hmcnf.yaml` |
-| MLP | `params_fp_stage2_mist_eval_mlp.yaml` |
+| HMCNF | `mist_hmcnf_s2.yaml` |
+| MLP | `mist_mlp_s2.yaml` |
 
 ### Spectral encoder baselines
 
 | Model | Config |
 |-------|--------|
-| DreaMS + HMCNF | `params_dreams_hmcnf.yaml` |
-| DreaMS + MLP | `params_dreams_mlp.yaml` |
-| SubformulaTransformer + HMCNF | `params_transformerformula_hmcnf.yaml` |
-| SubformulaTransformer + HMCNF (iceberg) | `params_transformerformula_hmcnf_iceberg.yaml` |
-| SubformulaTransformer + MLP | `params_transformerformula_mlp.yaml` |
-| SubformulaTransformer + MLP (iceberg) | `params_transformerformula_mlp_iceberg.yaml` |
+| DreaMS + HMCNF | `dreams_hmcnf.yaml` |
+| DreaMS + MLP | `dreams_mlp.yaml` |
+| SubformulaTransformer + HMCNF | `sf_hmcnf.yaml` |
+| SubformulaTransformer + HMCNF (iceberg) | `sfsd_hmcnf.yaml` |
+| SubformulaTransformer + MLP | `sf_mlp.yaml` |
+| SubformulaTransformer + MLP (iceberg) | `sfsd_mlp.yaml` |
 
 ---
 
@@ -284,7 +302,7 @@ Scripts for the case study are in `scripts/casestudy/`. The pipeline proceeds as
 1. **Data acquisition** — Download the Tinte et al. MGF and feature table from GNPS (MassIVE MSV000089083)
 2. **PubChem lookup** (`pubchem_lookup.py`) — Map compound names to InChIKey via PubChem, retrieve ClassyFire annotations from the CANOPUS dataset by InChIKey
 3. **Match annotations** (`match_annotations.py`) — Match manual compound annotations (Tables S1/S2 of Tinte et al.) to GNPS scan IDs, generate subformula JSONs for the matched spectra
-4. **Formula annotation** (`jobs/job_buddy_tinte.sh`) — Run BUDDY on all positive-mode spectra to assign molecular formulas
+4. **Formula annotation** (`jobs/casestudy_build_buddy.sh`) — Run BUDDY on all positive-mode spectra to assign molecular formulas
 5. **Build MIST inputs**
    - `build_subformulas_manual.py` — pack manual-annotation subformulas into MIST dataset format
    - `build_subformulas_buddy.py` — pack BUDDY-annotated subformulas, excluding the manual scan IDs

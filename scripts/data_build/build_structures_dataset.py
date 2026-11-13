@@ -7,7 +7,7 @@ CID-SMILES.gz), compute 4096-bit Morgan fingerprints, and write:
   - failed_keys.log    (InChIKeys that failed CID lookup, SMILES lookup, or RDKit sanitization)
 
 Usage:
-  python build_structures_dataset.py \
+  python scripts/data_build/build_structures_dataset.py \
       --structures_tsv data/canopus_spec/structures.tsv \
       --cid_inchikey_gz data/canopus_spec/CID-InChI-Key.gz \
       --cid_smiles_gz data/canopus_spec/CID-SMILES.gz \

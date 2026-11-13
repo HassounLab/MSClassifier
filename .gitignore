@@ -1,70 +1,38 @@
-# Results
-results/
+# Run outputs and checkpoints (produced on the cluster; large)
+/results/
+/checkpoints/
+/logs/
 
-# Checkpoints
-checkpoints/
+# Data (downloaded or generated; see README for sources)
+/data/
+/build_data/
+/figures/
+*.tar.gz
 
-# Job scripts (keep templates and README)
+# Superseded configs, jobs and scripts (kept on the cluster only)
+/archive/
+
+# Working job scripts contain cluster-specific paths; only templates are tracked
 jobs/*.sh
-jobs/logs/
+!jobs/*_template.sh
+!jobs/mist_inference.sh
+!jobs/build_structures_dataset.sh
 
-# Logs
-logs/
+# Configs generated from the max-k templates
+config_train/hmcnf_s2_max[0-9]*.yaml
+config_test/mist_hmcnf_s2_max[0-9]*.yaml
 
 # Python
 __pycache__/
 *.pyc
 *.pyo
 .pytest_cache/
-
-# Data (large files)
-data/canopus_full/
-data/canopus_spec/
-data/msgym/
-data/iceberg_runs/
-data/intermediate_nodes*.pkl
-
-# Environments
 *.egg-info/
-
-# Generated classyfire artifacts
-data/classyfire/*.pkl
-
-# Keep job templates and MIST inference script
-!jobs/*_template.sh
-!jobs/train_template.sh
-!jobs/test_template.sh
-!jobs/mist_inference.sh
-
-# Max-k dedup sweep configs (generated; see templates)
-config_train/params_hmcnf_ft_max*.yaml
-config_test/params_mist_hmcnf_ft_max*.yaml
-
-# Scratch perfect-FP sweep configs (generated; see templates)
-config_train/params_hmcnf_scratch_perfectfp_max*.yaml
-config_train/params_hmcnf_scratch_dedup_perfectfp.yaml
-config_train/params_hmcnf_scratch_full_perfectfp.yaml
-
-# Max-k fine-tuning sweep configs (generated; see templates)
-config_train/params_hmcnf_ft_max*.yaml
-config_test/params_mist_hmcnf_ft_max*.yaml
-config_train/params_hmcnf_ft_perfectfp*.yaml
-config_test/params_mist_hmcnf_ft_perfectfp*.yaml
-config_test/params_mist_hmcnf_perfectfp*.yaml
-config_test/params_hmcnf_scratch_*.yaml
-config_test/params_gcn_*.yaml
-config_test/params_mist_mlp_perfectfp*.yaml
-
-# Broad data ignore (supercedes specific entries above)
-data/
-figures/
-build_data/
 
 # JVM crash logs
 hs_err_pid*.log
-
-# Generated script (not source-controlled)
-make_hparams.py
-
-# Tarballs
-*.tar.gz
+/hf_release/bundle/
+/hf_release/bundle_src/model.safetensors
+/hf_release/bundle_src/config.json
+/hf_release/bundle_src/classes.json
+/hf_release/space_build/

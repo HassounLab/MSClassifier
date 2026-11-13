@@ -7,8 +7,8 @@ ClassyFire ground-truth labels.
 
 Usage:
     python scripts/hmcnf_preds.py \
-        --s1_pkl    results/20260922_20260922_casestudy_mist_hmcnf_canopusonly_v2/preds.pkl \
-        --s2_pkl    results/20260922_20260922_casestudy_mist_hmcnf_finetuned_v2/preds.pkl \
+        --s1_pkl    results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl \
+        --s2_pkl    results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl \
         --labels_tsv data/casestudy_bio/mist_pos_manual_annotations_v2/labels.tsv \
         --gt_tsv    data/casestudy_bio/pos/manual_annotations/ground_truth_labels.tsv \
         --out_dir   results
@@ -24,10 +24,10 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description='Evaluate bio case study predictions with per-spectrum and per-class AP.')
     parser.add_argument('--s1_pkl',
-        default='results/20260922_20260922_casestudy_mist_hmcnf_canopusonly_v2/preds.pkl',
+        default='results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl',
         help='Stage-1 (CANOPUS-only) predictions pickle')
     parser.add_argument('--s2_pkl',
-        default='results/20260922_20260922_casestudy_mist_hmcnf_finetuned_v2/preds.pkl',
+        default='results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl',
         help='Stage-2 (fine-tuned) predictions pickle')
     parser.add_argument('--labels_tsv',
         default='data/casestudy_bio/mist_pos_manual_annotations_v2/labels.tsv',
@@ -176,8 +176,8 @@ if __name__ == '__main__':
         df_class = compute_per_class_ap(preds, gt, model_classes, class_to_idx, use_idx)
         print_summary(label, df_spec, df_class)
         tag = 'stage1' if 'STAGE 1' in label else 'stage2'
-        spec_out  = f'{args.out_dir}/casestudy_bio_{tag}_per_spectrum_ap.tsv'
-        class_out = f'{args.out_dir}/casestudy_bio_{tag}_per_class_ap.tsv'
+        spec_out  = f'{args.out_dir}/casestudy_{tag}_per_spectrum_ap.tsv'
+        class_out = f'{args.out_dir}/casestudy_{tag}_per_class_ap.tsv'
         df_spec.to_csv(spec_out, sep='\t', index=False)
         df_class.to_csv(class_out, sep='\t', index=False)
         print(f'\n  Saved -> {spec_out}')

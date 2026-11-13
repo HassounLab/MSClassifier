@@ -22,6 +22,7 @@ from src.utils.eval import get_ontology_dict
 from sklearn.metrics import average_precision_score as APS
 from rdkit import Chem
 
+from joblib import Parallel, delayed
 
 class Evaluate:
 
@@ -50,7 +51,7 @@ class Evaluate:
 
         self.test_idx = {}
 
-        self.mces_split_spec = None       
+        self.mces_split_spec = None
         self.canopus_prob_df = None
         self.canopus_pred_df = None
 
@@ -83,7 +84,7 @@ class Evaluate:
         """
 
         ontology_dict, ontology_dict_by_id, tier_to_id = get_ontology_dict(self.path_obo)
-        
+
         all_class_names = []
         class_tier = self.class_tier if type(self.class_tier) == list else [self.class_tier]
         for curr_tier in class_tier:
@@ -92,7 +93,7 @@ class Evaluate:
                 all_class_names.append(curr_class)
 
         self.class_to_idx = {curr_class:i for i, curr_class in enumerate(all_class_names)}
-        self.idx_to_class = {self.class_to_idx[curr_class]:curr_class for curr_class in self.class_to_idx}        
+        self.idx_to_class = {self.class_to_idx[curr_class]:curr_class for curr_class in self.class_to_idx}
 
         #self.smile_to_spec_ids = self.test_df.groupby('smiles')['identifier'].apply(lambda e: [int(entry.split('ID')[1]) for entry in list(e)]).to_dict()
         self.smile_to_spec_ids = self.gym_df.groupby('smiles')['identifier'].apply(list).to_dict()
@@ -100,7 +101,7 @@ class Evaluate:
         self.spec_to_smile = {}
         for smile in self.smile_to_spec_ids:
             for i,spec_id in enumerate(self.smile_to_spec_ids[smile]):
-                self.spec_to_smile[spec_id] = smile  
+                self.spec_to_smile[spec_id] = smile
 
         smile2gt = {}
         for smile in self.classyfire_data:
@@ -167,7 +168,7 @@ class Evaluate:
             raise Exception('inavlid idx_type=%s'%idx_type)
 
         return return_idx_dict
-        
+
     def calculate_test_idx(self, idx_type):
         """ stores identifier strings list
 
@@ -200,10 +201,10 @@ class Evaluate:
         all_preds = pred_df[ordered_classes].to_numpy()
         all_gts = np.vstack([ self.smile2gt[self.spec_to_smile[spec_id]] for spec_id in pred_df['spec_id']])
 
-        all_spec_ids = pred_df['spec_id'].to_numpy().flatten().tolist() 
+        all_spec_ids = pred_df['spec_id'].to_numpy().flatten().tolist()
 
         return all_preds, all_gts, all_spec_ids
-        
+
 
     def get_canopus_preds_gts(self, idx_type, get_probs=True):
         if idx_type in self.test_idx:
@@ -221,7 +222,7 @@ class Evaluate:
         if get_probs:
             if self.canopus_prob_df is None:
                 raise Exception('canopus_prob_df must be initalized!')
-            
+
             for i,row in tqdm.tqdm(self.canopus_prob_df.iterrows(), total=len(self.canopus_prob_df)):
                 spec_id = row['spec_id']
                 smile = self.spec_to_smile[spec_id]
@@ -279,7 +280,7 @@ class Evaluate:
     def getBCE(self, preds, gts, reduction='mean'):
         bce_loss = torch.nn.BCELoss()
         return bce_loss(torch.tensor(preds), torch.tensor(gts)).numpy()
-        
+
         bce_loss = torch.nn.BCELoss(reduction='none')
         loss_v = bce_loss(torch.tensor(preds), torch.tensor(gts))
 
@@ -295,7 +296,7 @@ class Evaluate:
 
     def getRank(self, preds, gts, exclude_other_gt=True):
         """
-        
+
         :rtype: list of dict
         """
 
@@ -349,12 +350,13 @@ class Evaluate:
             prec[num_gts <= 0] = -1
             return prec
 
-def get_metrics(evaluator, all_preds, all_gts, valid_idx=None, valid_canopus_idx=None):
+def get_metrics(evaluator, all_preds, all_gts, valid_idx=None, valid_canopus_idx=None, bootstrap=False):
     """
     :param valid_idx: binary mask of which classes has been seen by our model
     :param valid_canopus_idx: binary mask of which classes does CANOPUS have predictions on
     """
 
+    # Apply mask
     if valid_idx is None:
         valid_idx = np.all(all_preds >= 0, axis=0)
 
@@ -365,17 +367,59 @@ def get_metrics(evaluator, all_preds, all_gts, valid_idx=None, valid_canopus_idx
         macro_idx = valid_idx & (np.any(all_gts >= 0.5, axis=0))
         sample_idx = valid_idx
 
+    if not bootstrap:
+        ap_samples, ap_macro, prec = compute_metrics_for_samples(evaluator, all_preds, all_gts, macro_idx, sample_idx)
+
+        print('ap samples:', round(ap_samples, 3))
+        print('ap macro:', round(ap_macro, 3))
+        print('Precision:', round(prec,3))
+
+        return valid_idx, ap_samples, ap_macro, prec
+
+    else:
+        n_bootstrap = 1000
+
+        def _one_boot(seed, all_preds, all_gts, macro_idx, sample_idx, evaluator):
+            rng = np.random.default_rng(seed)
+            idx = rng.integers(0, all_preds.shape[0], size=all_preds.shape[0])
+            return compute_metrics_for_samples(evaluator, all_preds[idx], all_gts[idx], macro_idx, sample_idx)
+
+        boot_results = Parallel(n_jobs=-1, prefer="threads")(
+            delayed(_one_boot)(i, all_preds, all_gts, macro_idx, sample_idx, evaluator)
+            for i in range(n_bootstrap)
+        )
+
+        ap_samples_list = [r[0] for r in boot_results]
+        ap_macro_list = [r[1] for r in boot_results]
+        prec_list = [r[2] for r in boot_results]
+
+        ap_samples, ap_macro, prec = compute_metrics_for_samples(
+            evaluator, all_preds, all_gts, macro_idx, sample_idx
+        )
+
+        ap_samples_ci = (np.percentile(ap_samples_list, 2.5), np.percentile(ap_samples_list, 97.5))
+        ap_macro_ci = (np.percentile(ap_macro_list, 2.5), np.percentile(ap_macro_list, 97.5))
+        prec_ci = (np.percentile(prec_list, 2.5), np.percentile(prec_list, 97.5))
+
+        print(f'ap samples: {round(ap_samples, 3)} [{round(ap_samples_ci[0], 3)}, {round(ap_samples_ci[1], 3)}]')
+        print(f'ap macro:   {round(ap_macro, 3)} [{round(ap_macro_ci[0], 3)}, {round(ap_macro_ci[1], 3)}]')
+        print(f'Precision:  {round(prec, 3)} [{round(prec_ci[0], 3)}, {round(prec_ci[1], 3)}]')
+
+        return valid_idx, ap_samples, ap_macro, prec, ap_samples_ci, ap_macro_ci, prec_ci
+
+
+def compute_metrics_for_samples(evaluator, all_preds, all_gts, macro_idx, sample_idx):
     num_gt = all_gts.sum(axis=1)
     
     macro_preds = np.ascontiguousarray(all_preds[num_gt > 0][:, macro_idx])
     macro_gts = np.ascontiguousarray(all_gts[num_gt > 0][:, macro_idx])
-    
+
     sample_preds = np.ascontiguousarray(all_preds[num_gt > 0][:, sample_idx])
     sample_gts = np.ascontiguousarray(all_gts[num_gt > 0][:, sample_idx])
 
     ap_samples = APS(sample_gts, sample_preds, average='samples')
     ap_macro = APS(macro_gts, macro_preds, average='macro')
-    
+
     # Ensure we compute sample_num_gt post filtering (APS handles skip samples internally)
     sample_num_gt = sample_gts.sum(axis=1)
     prec = evaluator.getPrecision(
@@ -383,13 +427,8 @@ def get_metrics(evaluator, all_preds, all_gts, valid_idx=None, valid_canopus_idx
         np.ascontiguousarray(sample_gts[sample_num_gt > 0])
     )
 
-    print('ap samples:', round(ap_samples, 3))
-    print('ap macro:', round(ap_macro, 3))
-    print('Precision:', round(prec,3))
+    return ap_samples, ap_macro, prec
 
-    print(round(ap_samples, 3), '&', round(ap_macro, 3), '&', round(prec,3))
-
-    return valid_idx, ap_samples, ap_macro, prec
 
 def percent_change(start, target):
     return 100*(target-start)/start
@@ -397,7 +436,7 @@ def percent_change(start, target):
 class PlotScores:
 
     BAR_COLOR = np.array([0.12156862745098039, 0.4666666666666667, 0.7058823529411765])*0.8 + np.array([1.0, 1.0, 1.0])*0.2
-    
+
     @staticmethod
     def plot_score_hist(ax, score_dict):
         """
@@ -415,15 +454,15 @@ class PlotScores:
         """
 
         class_list = np.array([curr_class for curr_class in score_dict])
-        
+
         x_counts = np.array([count_dict[curr_class] if curr_class in count_dict else 0 for curr_class in class_list])
         y_score = np.array([score_dict[curr_class] for curr_class in class_list])
 
         not_seen_mask = x_counts == 0
-        
+
         x_log_counts = np.log(x_counts)
         x_log_counts[not_seen_mask] = 0
-        
+
         linear_log_model = LinearRegression().fit(x_log_counts.reshape((-1, 1)), y_score.reshape((-1, 1)))
         log_r2_score = linear_log_model.score(x_log_counts.reshape((-1, 1)), y_score.reshape((-1, 1)))
 
@@ -468,7 +507,7 @@ class PlotScores:
 
             curr_preds = all_preds.T[curr_valid_idx].T
             curr_gts = all_gts.T[curr_valid_idx].T
-            
+
             curr_preds = np.ascontiguousarray(curr_preds)
             curr_gts = np.ascontiguousarray(curr_gts)
 
@@ -476,7 +515,7 @@ class PlotScores:
 
             curr_preds = curr_preds[has_gt]
             curr_gts = curr_gts[has_gt]
-    
+
             curr_preds = np.ascontiguousarray(curr_preds)
             curr_gts = np.ascontiguousarray(curr_gts)
 
@@ -509,16 +548,16 @@ class MetricTable:
 
         self.metric_table[name] = {}
 
-        
+
         if hparam is None:
             hparam = {}
-            
+
             start_idx = []
             end_idx = []
             for possible_key in hparam_config:
                 possible_key = "_"+possible_key + "="
                 if possible_key in folder_name:
-                    
+
                     start_idx.append(folder_name.index(possible_key))
                     end_idx.append(len(possible_key) + folder_name.index(possible_key))
 
@@ -542,9 +581,9 @@ class MetricTable:
         for key in hparam:
             self.metric_table[name][key] = hparam[key]
 
-                
-                
-        
+
+
+
         self.metric_table[name][MetricTable.AP_SAMPLE_NAME] = round(ap_samples, 3)
         self.metric_table[name][MetricTable.AP_MACRO_NAME] = round(ap_macro, 3)
         self.metric_table[name][MetricTable.PRECISION_NAME] = round(prec, 3)
@@ -566,8 +605,6 @@ class MetricTable:
                 df[key].append(self.metric_table[name][key])
 
         return pd.DataFrame(df)
-            
 
-        
 
-        
+

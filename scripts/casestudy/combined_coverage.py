@@ -7,8 +7,8 @@ Prints the top-N predicted classes alongside their ground-truth frequencies.
 
 Usage:
     python scripts/combined_coverage.py \
-        --s1_pkl   results/20260923_20260922_casestudy_mist_hmcnf_canopusonly_combined/preds.pkl \
-        --s2_pkl   results/20260923_20260922_casestudy_mist_hmcnf_finetuned_combined/preds.pkl \
+        --s1_pkl   results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl \
+        --s2_pkl   results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl \
         --gt_tsv   data/casestudy_bio/pos/manual_annotations/ground_truth_labels.tsv \
         --threshold 0.5 \
         --top_n     15
@@ -30,10 +30,10 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description='Coverage analysis of bio case study class predictions vs. ground truth.')
     parser.add_argument('--s1_pkl',
-        default='results/20260923_20260922_casestudy_mist_hmcnf_canopusonly_combined/preds.pkl',
+        default='results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl',
         help='Stage-1 (CANOPUS-only) predictions pickle')
     parser.add_argument('--s2_pkl',
-        default='results/20260923_20260922_casestudy_mist_hmcnf_finetuned_combined/preds.pkl',
+        default='results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl',
         help='Stage-2 (fine-tuned) predictions pickle')
     parser.add_argument('--gt_tsv',
         default='data/casestudy_bio/pos/manual_annotations/ground_truth_labels.tsv',

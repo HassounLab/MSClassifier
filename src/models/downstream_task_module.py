@@ -584,7 +584,7 @@ class MolecularClassModelHierarchy(MolecularClassModel):
                     on_epoch=True
                 )
 
-        if (batch_idx % self.log_every_n_steps == 0 and stage != Stage.TRAIN) or (stage == Stage.TRAIN and batch_idx % 250 == 0):
+        if stage == Stage.TRAIN and batch_idx % 250 == 0:
             pred = outputs['preds'].cpu().numpy()
             true = outputs['true'].cpu().numpy()
 
@@ -617,6 +617,8 @@ class MolecularClassModelHierarchy(MolecularClassModel):
             return
         all_preds = np.concatenate(self._val_preds, axis=0)
         all_trues = np.concatenate(self._val_trues, axis=0)
+        level = self.hparams['eval_level']
+        self.log(f'val_{level}_AP_sample', APS(all_trues, all_preds, average='samples'), prog_bar=True, sync_dist=True)
         valid_classes = np.any(all_trues > 0.5, axis=0) & (~np.all(all_trues > 0.5, axis=0))
         if valid_classes.any():
             ap_macro = APS(all_trues[:, valid_classes], all_preds[:, valid_classes], average='macro')

@@ -78,6 +78,7 @@ def main(params):
         )
         train_dataset = MistFPLabelDataset(fold='train', **common_mist_kwargs)
         val_dataset = MistFPLabelDataset(fold='val', **common_mist_kwargs)
+        assert len(val_dataset) > 0, 'Stage 2 validation set is empty: fp_rep_pth has no MassSpecGym validation spectra'
         num_classes = len(class_featurizer.get_all_classes())
         collate_kwargs = dict(
             num_classes=num_classes,
@@ -352,10 +353,10 @@ def main(params):
                 classes_for_model = class_featurizer.get_superclass_names()
             else:
                 classes_for_model = class_featurizer.get_all_classes()
-            model = get_model(params['model'], params, all_subclasses=classes_for_model)
+            model = get_model(params['model'], params, all_subclasses=classes_for_model, all_cl_classes=classes_for_model)
         else:
             model = get_model(params['model'], params,
-                            all_subclasses=classes_used)
+                            all_subclasses=classes_used, all_cl_classes=classes_used)
 
     if params['freeze_enc'] or params['freeze_dec']:
         model.freeze_weight()

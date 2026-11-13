@@ -1,0 +1,127 @@
+# ===========================================================
+# Param Adjustment for Frozen DreaMS->MLP Class Prediction
+# ===========================================================
+
+run_name: 'mztransformer_mlp_eval'
+run_details: ''
+job_key: ''
+seed: 0
+
+checkpoint_pth: 'results/20261023_mztransformer_mlp/epoch=20-val_loss=0.03.ckpt'
+checkpoint_spec_pth: null
+checkpoint_mol_pth: null
+checkpoint_class_pth: null
+load_spec: True
+load_mol: False
+load_class: True
+
+class_weight_path: 'data/msgym/class_wts_spec.pkl'
+save_class_weight: False
+load_class_weight: True
+use_class_bal: True
+
+max_epochs: 200
+accelerator: 'gpu'
+devices: 1
+log_every_n_steps: 250
+val_check_interval: 1.0
+
+dataset_pth: 'data/msgym/MassSpecGym.tsv'
+subformula_dir_pth: 'data/msgym/subformulae_default/'
+split_pth: null
+fp_dir_pth: 'data/msgym/ecfp_2_2048.pkl'
+path_classes: null
+classyfire_pth: 'data/classyfire/classyfire.json'
+canopus_unsupervised_structures: 'data/canopus_spec/structures.tsv'
+formula_candidate_pth: 'data/msgym/cand_formula_class.tsv'
+peak_count_pth: 'data/msgym/peak_count.pkl'
+dreams_ckpt_pth: 'results/pretrained_reps/dreams.ckpt'
+dreams_rep_pth: 'results/pretrained_reps/dreams_emb.pkl'
+chem_ont_pth: 'ChemOnt_2_1.obo'
+
+class_tier: 3
+equal_iceberg: False
+gym_batch_size: 64
+
+batch_size: 64
+lr: 1.0e-4
+weight_decay: 0.0
+contr_temp: 0.05
+early_stopping_patience: 10
+loss_strategy: 'static'
+num_workers: 5
+
+spectra_view: SpecMzIntTokens
+max_mz: 1000
+bin_width: 1
+element_list: ['H', 'C', 'O', 'N', 'P', 'S', 'Cl', 'F', 'Br', 'I', 'B', 'As', 'Si', 'Se']
+add_intensities: True
+use_valence: False
+
+molecule_view: 'MolGraph'
+atom_feature: 'full'
+bond_feature: 'full'
+use_prec_mz: True
+
+use_fp: False
+fp_size: 2048
+fp_radius: 2
+fp_dropout: 0.4
+
+mol_class_wt: 1.0
+align_wt: 1
+mol_to_class: False
+freeze_enc: False
+freeze_dec: False
+unsupervised_mol_path: null
+strata_mode: 'mol_class'
+unique_mol: False
+concat_dreams: False
+class_loss: 'bce'
+
+task: 'retrieval'
+spec_enc: 'Transformer_MzInt'
+mol_enc: 'GNN'
+model: 'MolClass'
+log_only_loss_at_stages: []
+df_test_path: null
+
+mlp_dims: [2048]
+final_embedding_dim: 256
+fc_dropout: 0.4
+
+hidden_dims: [128, 128, 128]
+mz_ff: 256
+mz_num_layers: 1
+peak_dropout: 0.2
+
+formula_dropout: 0.2
+formula_dims: [128, 128]
+formula_nheads: 8
+formula_num_layers: 2
+formula_ff: 128
+cross_attn_heads: 2
+use_cls: True
+
+attn_heads: [12, 12, 12]
+
+gnn_channels: [128, 128, 128]
+gnn_type: 'gcn'
+num_gnn_layers: 3
+gnn_hidden_dim: 64
+gnn_dropout: 0.3
+mol_vae_dec_dims: [256, 256, 128]
+
+use_attn_class: False
+class_decoder_dims: [256, 256, 256]
+class_decoder_dropout: 0.3
+test_sigmoid: True
+
+mol_vae_enc_dims: [256, 64, 32]
+mol_vae_dec_dims: [32, 64, 256]
+
+head_type: 'mlp'
+eval_level: 'class'
+hmcnf_h_size: 1024
+hmcnf_dropout: 0.3
+hmcnf_level_weights: [1.0, 1.0, 1.0]
