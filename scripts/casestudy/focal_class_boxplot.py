@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-PREDS_PATH = 'results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl'
+PREDS_PATH = 'results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl'
 GNPS_TABLE = 'data/casestudy_bio/pos/GnpsTable_0_20215191223.txt'
 OUT_PDF = 'figures/casestudy_bio_focal_class_boxplot.pdf'
 OUT_PNG = 'figures/casestudy_bio_focal_class_boxplot.png'
@@ -149,6 +149,11 @@ def main(args):
 
     #plt.suptitle('MSClassifier predicted class abundance — Tinte et al. maize metabolomics',fontsize=11, y=1.01)
     plt.subplots_adjust(wspace=0.4, hspace=0.4)
+    axes = [a for a in fig.axes if a.get_visible()]
+    assert len(axes) == 4, f'expected 4 panels, found {len(axes)}'
+    axes.sort(key=lambda a: (-round(a.get_position().y0, 2), a.get_position().x0))
+    for a, lab in zip(axes, 'abcd'):
+        a.text(-0.12, 1.04, f'{lab})', transform=a.transAxes, fontsize=12, fontweight='bold', va='bottom', ha='right')
     plt.savefig(args.out_pdf, dpi=300, bbox_inches='tight')
     plt.savefig(args.out_png, dpi=300, bbox_inches='tight')
     print(f'Saved {args.out_pdf} and {args.out_png}')

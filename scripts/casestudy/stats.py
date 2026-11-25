@@ -98,7 +98,7 @@ def main(args):
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument('--preds_pkl',
-                   default='results/20261016_casestudy_mist_hmcnf_s2_eval/preds.pkl')
+                   default='results/20261016_casestudy_mist_hmcnf_s1_eval/preds.pkl')
     p.add_argument('--gnps_table',
                    default='data/casestudy_bio/pos/GnpsTable_0_20215191223.txt')
     p.add_argument('--threshold', type=float, default=0.5)

@@ -36,3 +36,4 @@ hs_err_pid*.log
 /hf_release/bundle_src/config.json
 /hf_release/bundle_src/classes.json
 /hf_release/space_build/
+hf_release/

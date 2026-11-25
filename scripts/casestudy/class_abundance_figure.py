@@ -18,11 +18,9 @@ parser.add_argument("--out", default="figures/casestudy_bio_class_abundance.pdf"
 parser.add_argument("--dpi", type=int, default=300)
 args = parser.parse_args()
 
-# ---------------------------------------------------------------------------
 # Hardcoded data  (from casestudy_bio_combined_coverage.py, fine-tuned model)
 # N_GT = 64 unique spectra in the GT eval; N_PRED = 4307 combined dataset
 # gt_pct and s2_pct are already percentages from the script output
-# ---------------------------------------------------------------------------
 N_GT   = 64
 N_PRED = 4307
 
@@ -58,9 +56,7 @@ classes  = [d[0] for d in DATA]
 gt_pct   = np.array([d[1] for d in DATA])
 s2_pct   = np.array([d[2] for d in DATA])
 
-# ---------------------------------------------------------------------------
 # Figure
-# ---------------------------------------------------------------------------
 matplotlib.rcParams.update({
     "font.family":       "sans-serif",
     "font.sans-serif":   ["Helvetica", "Arial", "DejaVu Sans"],

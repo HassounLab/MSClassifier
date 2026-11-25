@@ -39,7 +39,6 @@ MANUAL_CF = {
 }
 
 
-# ----------------------------------------------------------------------------
 
 def parse_args():
     parser = argparse.ArgumentParser(

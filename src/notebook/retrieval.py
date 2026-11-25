@@ -363,14 +363,12 @@ class Retrieval:
 
 
 
-    # ------------------------------------------------------------------
     # Class-set filtering. Three sources for the query class set, all as boolean
     # arrays over the valid_idx classes:
     #   true : ClassyFire labels of the true molecule (oracle)
     #   msc  : MSClassifier predictions, binarized at the val-fitted model_thr
     #   mist : GCN-predicted classes of MIST's rank-1 candidate, binarized at gnn_thr
     # All three go through rank_class_set_filter, so only the source of the set differs.
-    # ------------------------------------------------------------------
 
     def get_true_class_sets(self, path_test_pred, split_type):
         _, gts, ms_ids = self.evaluator.get_preds_gts(path_test_pred, split_type)
