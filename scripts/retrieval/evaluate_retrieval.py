@@ -79,8 +79,10 @@ for ms_id, cand_smiles in jestr_dict.items():
 retrieval = Retrieval(evaluator, valid_idx, gym_df, jestr_dict, cand_dict, mist_dict=mist_dict)
 
 # Calibrate GCN threshold from gcn_val preds
-gcn_val_preds_path = 'results/20260826_gcn_val_eval/preds.pkl'
-gcn_cands_preds_path = 'results/20260826_gcn_cands_eval/preds.tsv'
+import os
+gcn_val_preds_path = os.environ.get('CAND_LABEL_VAL_PREDS', 'results/20260826_gcn_val_eval/preds.pkl')
+gcn_cands_preds_path = os.environ.get('CAND_LABEL_CANDS_PREDS', 'results/20260826_gcn_cands_eval/preds.tsv')
+print('candidate labels:', gcn_cands_preds_path, '| candidate threshold fitted on:', gcn_val_preds_path)
 val_preds, val_gts, _ = evaluator.get_preds_gts(gcn_val_preds_path, 'everything')
 retrieval.calc_gnn_thr(val_preds, val_gts)
 retrieval.obtain_gnn_prediction(gcn_cands_preds_path)
@@ -388,7 +390,7 @@ def run_class_table(split_type, test_pred=stage1_test_preds_path, val_pred=stage
             R, M, T = stack(ref, keep), stack(msc, keep), stack(top_sets, keep)
             ma, mo = and_or(M, R)
             ta, to = and_or(T, R)
-            if ref_name == 'ClassyFire labels':
+            if ref_name == 'ClassyFire labels' and 'CAND_LABEL_CANDS_PREDS' not in os.environ:
                 exp = {'All queries': (39.2, 35.9), 'True molecule not in list': (39.2, 28.7)}.get(name)
                 if exp:
                     assert (round(ma, 1), round(ta, 1)) == exp, (name, ma, ta)
@@ -424,6 +426,15 @@ def run_class_table(split_type, test_pred=stage1_test_preds_path, val_pred=stage
         print(f'n = {len(ids)} | true molecule with no reference classes: {int((~stack(ref, ids).any(1)).sum())}')
 
 import sys
+if 'export_top_smiles' in sys.argv[1:]:
+    out = set()
+    for m in retrieval.query_ids('everything', ranker='mist'):
+        out.update(retrieval.mist_dict[m][:2])
+        out.add(retrieval.msid_to_smile[m])
+    with open('data/oracle_cands/smiles.txt', 'w') as f:
+        f.write('\n'.join(sorted(out)) + '\n')
+    print(f'wrote {len(out)} SMILES to data/oracle_cands/smiles.txt')
+    sys.exit(0)
 if 'class_table' in sys.argv[1:]:
     run_class_table('everything')
     sys.exit(0)
