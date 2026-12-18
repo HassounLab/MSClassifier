@@ -37,3 +37,7 @@ hs_err_pid*.log
 /hf_release/bundle_src/classes.json
 /hf_release/space_build/
 hf_release/
+
+# app weights, downloaded from Zenodo (see app/README.md)
+app/model.safetensors
+third_party/frigid/checkpoints/

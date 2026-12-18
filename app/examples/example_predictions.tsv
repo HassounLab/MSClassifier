@@ -1,0 +1,16 @@
+id	level	rank	class	probability
+MassSpecGymID0000201	class	1	Carboxylic acids and derivatives	0.9999995
+MassSpecGymID0000201	class	2	Organic oxides	0.99999857
+MassSpecGymID0000201	class	3	Organooxygen compounds	0.9999963
+MassSpecGymID0000202	class	1	Carboxylic acids and derivatives	0.9999993
+MassSpecGymID0000202	class	2	Organic oxides	0.9999968
+MassSpecGymID0000202	class	3	Organooxygen compounds	0.9999883
+MassSpecGymID0000203	class	1	Carboxylic acids and derivatives	0.9999994
+MassSpecGymID0000203	class	2	Organic oxides	0.99999857
+MassSpecGymID0000203	class	3	Organooxygen compounds	0.99999595
+MassSpecGymID0000204	class	1	Carboxylic acids and derivatives	0.9999994
+MassSpecGymID0000204	class	2	Organic oxides	0.9999987
+MassSpecGymID0000204	class	3	Organooxygen compounds	0.99999714
+MassSpecGymID0000205	class	1	Carboxylic acids and derivatives	0.9999994
+MassSpecGymID0000205	class	2	Organic oxides	0.99999857
+MassSpecGymID0000205	class	3	Organooxygen compounds	0.9999958

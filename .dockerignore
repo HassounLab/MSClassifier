@@ -1,0 +1,10 @@
+# Docker build context for app/Dockerfile: only what the image needs
+*
+!app/
+!src/__init__.py
+!src/definitions_canopus.py
+!src/utils/__init__.py
+!src/utils/mist_form.py
+!third_party/frigid/
+**/__pycache__
+**/*.pyc
