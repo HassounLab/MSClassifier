@@ -140,7 +140,7 @@ def classify_spectrum(peaks_text, formula, adduct, levels, top_k):
     tmp = tempfile.mkdtemp(prefix='subform_')   # write_from_peaks writes one JSON per spectrum here
     try:
         # assign subformulae to the peaks: ok = [(id, formula)], skipped = [(id, reason)]
-        ok, skipped = s2f.write_from_peaks([spec], tmp, 15)
+        ok, skipped = s2f.write_from_peaks([spec], tmp, 20)
         if not ok:
             raise gr.Error(skipped[0][1])
         # MIST: {id: (4096,) float32 predicted fingerprint}
@@ -191,7 +191,7 @@ def _first_example_spectrum(path):
 EXAMPLE_SPECTRUM = _first_example_spectrum(EXAMPLE_MGF)
 SPECTRA_FILE_HELP = f"""Upload one file with up to {MAX_SPECTRA} spectra. Every spectrum needs an id, the **neutral** precursor formula and the adduct.
 
-**MGF**: one `BEGIN IONS` ... `END IONS` block per spectrum, with `FORMULA=` and `ADDUCT=` lines and one `m/z intensity` peak per line. The id is the first of `SPECTRUM_ID`, `FEATURE_ID`, `SCANS`, `TITLE` or `NAME` that the block has.
+**MGF**: one `BEGIN IONS` ... `END IONS` block per spectrum, with `FORMULA=` and `ADDUCT=` lines (and `PEPMASS=`, the precursor m/z, if known) and one `m/z intensity` peak per line. The id is the first of `SPECTRUM_ID`, `FEATURE_ID`, `SCANS`, `TITLE` or `NAME` that the block has.
 
 **TSV / CSV** (MassSpecGym style): one row per spectrum, with columns `identifier`, `mzs`, `intensities` (comma-separated, in the same order; quoted in a .csv), `formula` and `adduct`.
 
@@ -238,7 +238,7 @@ def classify_spectra_file(spec_file, levels, top_k, progress=gr.Progress(track_t
     s2f.RESCALED['peaks'].clear()               # forget spectra rescaled on earlier clicks
     tmp = tempfile.mkdtemp(prefix='subform_')
     try:
-        ok, skipped_here = s2f.write_from_peaks(runnable, tmp, 15)
+        ok, skipped_here = s2f.write_from_peaks(runnable, tmp, 20)
         skipped += [(name_of[i], why) for i, why in skipped_here]
         if not ok:
             raise gr.Error('No spectrum could be used. ' + '; '.join(f'{i}: {why}' for i, why in skipped[:5]))

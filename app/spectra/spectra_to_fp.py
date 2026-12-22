@@ -7,11 +7,14 @@ or split.tsv are needed: only the spectrum side of MIST is used.
 Every spectrum needs an id, the NEUTRAL molecular formula of the precursor (e.g. C16H17NO4,
 not the ion formula) and the adduct (e.g. [M+H]+). Then one of:
 
-  --peaks FILE         m/z-intensity pairs; subformulae are assigned here (assign_subforms,
-                       the code used for the training data). FILE is
+  --peaks FILE         m/z-intensity pairs, prepared and annotated here exactly as MIST's training data
+                       (src/utils/mist_subformulae.py: peaks above the precursor m/z + 1 dropped, scaled to
+                       the base peak, square root, 60 most intense kept, subformulae within 20 ppm). FILE is
                          .mgf  with FORMULA= and ADDUCT= (or ION=) per spectrum, or
                          .tsv/.csv in MassSpecGym style: identifier, mzs, intensities
                                (comma-separated), formula, adduct
+                       The precursor m/z is read from PEPMASS (.mgf) or a precursor_mz column (.tsv/.csv);
+                       if absent it is computed from the formula and adduct.
   --subformula_table FILE
                        subformula-intensity pairs you assigned yourself:
                          .tsv/.csv  columns identifier, formula, adduct, subformulas, intensities
@@ -21,11 +24,10 @@ not the ion formula) and the adduct (e.g. [M+H]+). Then one of:
   --subformula_dir DIR MIST subformula JSONs (<id>.json with cand_form, cand_ion, output_tbl),
                        e.g. from MIST / SIRIUS-style annotation
 
-Intensities: MIST expects RELATIVE intensities (base peak of the full spectrum = 1) and uses them as
-given at inference. Any spectrum with an intensity > 1 is treated as raw counts, reported, and rescaled:
-  --peaks            by the base peak of the full spectrum (exact)
-  --subformula_*     by the largest annotated peak (the full spectrum's base peak is not known);
-                     give base-peak-relative intensities to avoid this approximation.
+Intensities: with --peaks any scale works (raw counts or relative), because each spectrum is scaled to its
+base peak before the square root. With --subformula_* the intensities are used as given, so they should be
+relative to the base peak; any spectrum with an intensity > 1 is treated as raw counts, reported, and
+rescaled by its largest annotated peak (the full spectrum's base peak is not known).
 
   python app/spectra/spectra_to_fp.py --peaks my_spectra.mgf --out_pkl mist_fp.pkl \
       [--predict_out predictions.tsv] [--frigid_root third_party/frigid]
@@ -47,12 +49,14 @@ sys.path.insert(0, str(HERE.parent))           # app/: inference.py, msclassifie
 sys.path.insert(0, str(HERE.parent.parent))    # repository root: src/ (subformula assignment)
 
 from src.definitions_canopus import VALID_MONO_MASSES, ion_to_mass  # noqa: E402
-from src.utils.mist_form import assign_subforms, formula_to_dense  # noqa: E402
+from src.utils.mist_form import formula_to_dense  # noqa: E402
+from src.utils.mist_subformulae import assign_subforms  # noqa: E402
 from src.utils.frigid import use_mist  # noqa: E402
 
 ID_COLS = ("identifier", "id", "spec_id", "name", "spec")
 FORMULA_COLS = ("formula", "precursor_formula", "molecular_formula")
 ADDUCT_COLS = ("adduct", "ionization", "ion", "precursor_type")
+PRECURSOR_COLS = ("precursor_mz", "precursormz", "pepmass", "parentmass")
 
 
 def _col(df, names, what, override=None):
@@ -74,6 +78,15 @@ def _split(v):
     return [t for t in str(v).replace("[", " ").replace("]", " ").replace(",", " ").split() if t]
 
 
+def _mz(v):
+    """First number of a precursor field (an MGF PEPMASS can be "m/z intensity"), or None if empty."""
+    try:
+        x = float(str(v).split()[0])
+    except (IndexError, ValueError):
+        return None
+    return x if np.isfinite(x) else None
+
+
 def read_mgf(path, id_field=None, default_adduct=None):
     out, cur, peaks, n = [], {}, [], 0
     for line in open(path):
@@ -85,6 +98,7 @@ def read_mgf(path, id_field=None, default_adduct=None):
             sid = next((cur[k] for k in keys if k in cur), str(n))
             adduct = cur.get("ADDUCT") or cur.get("ION") or cur.get("PRECURSORTYPE") or default_adduct
             out.append({"id": sid, "formula": cur.get("FORMULA"), "adduct": adduct,
+                        "precursor_mz": _mz(next((cur[k.upper()] for k in PRECURSOR_COLS if k.upper() in cur), None)),
                         "peaks": np.array(peaks, dtype=float).reshape(-1, 2)})
             n += 1
         elif "=" in line and not line[0].isdigit():
@@ -101,10 +115,12 @@ def read_peak_table(path, a):
     df = _read_table(path)
     ic, fc = _col(df, ID_COLS, "id", a.id_col), _col(df, FORMULA_COLS, "formula", a.formula_col)
     ac = None if a.adduct else _col(df, ADDUCT_COLS, "adduct", a.adduct_col)
+    pc = next((c for c in df.columns if c.lower() in PRECURSOR_COLS), None)
     out = []
     for _, r in df.iterrows():
         mz, it = _split(r["mzs"]), _split(r["intensities"])
         out.append({"id": str(r[ic]), "formula": r[fc], "adduct": a.adduct or r[ac],
+                    "precursor_mz": _mz(r[pc]) if pc else None,
                     "peaks": np.array([[float(m), float(i)] for m, i in zip(mz, it)]).reshape(-1, 2)})
     return out
 
@@ -147,9 +163,10 @@ def write_from_peaks(spectra, out_dir, thresh):
         pk = s["peaks"].astype(float).copy()
         if pk[:, 1].max() > 1:                      # raw counts -> base peak of the full spectrum = 1
             pk[:, 1] = _norm(pk[:, 1]); RESCALED["peaks"].append(s["id"])
+        form, adduct = str(s["formula"]).strip(), str(s["adduct"]).replace(" ", "")
         try:
-            res = assign_subforms(str(s["formula"]).strip(), pk, str(s["adduct"]).replace(" ", ""),
-                                  mass_diff_thresh=thresh)
+            prec = s.get("precursor_mz") or float(formula_to_dense(form).dot(VALID_MONO_MASSES)) + ion_to_mass[adduct]
+            res = assign_subforms(form, pk, adduct, precursor_mz=prec, mass_diff_thresh=thresh)
         except Exception as e:  # noqa: BLE001
             skipped.append((s["id"], f"assign_subforms failed: {e!r}")); continue
         if res["output_tbl"] is None:
@@ -268,7 +285,8 @@ def main(argv=None):
     p.add_argument("--adduct", default=None, help="adduct for every spectrum, if the file has none")
     p.add_argument("--id_col"); p.add_argument("--formula_col"); p.add_argument("--adduct_col")
     p.add_argument("--id_field", help="MGF field holding the spectrum id")
-    p.add_argument("--mass_diff_thresh", type=float, default=15, help="ppm tolerance for subformula assignment")
+    p.add_argument("--mass_diff_thresh", type=float, default=20,
+                   help="ppm tolerance for subformula assignment (20, as for MIST's training data)")
     p.add_argument("--instrument", default="Unknown", help="not used by this MIST model (embed_instrument=False)")
     p.add_argument("--batch_size", type=int, default=1, help="1 reproduces the reported fingerprints exactly")
     p.add_argument("--device", default=None)

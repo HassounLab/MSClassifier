@@ -79,7 +79,7 @@ AP<sub>spec</sub> is average precision computed per spectrum and averaged over s
 
 - **Independent scores.** Each class gets its own sigmoid score, so the scores are not calibrated probabilities and do not sum to 1.
 - **Precursor formula required.** The spectrum tabs need the neutral precursor formula. A wrong formula gives wrong subformulae and an unreliable fingerprint. If you don't know it, assign one first with a formula annotation tool such as SIRIUS or MSBuddy.
-- **Intensity scale.** MIST was trained on intensities relative to each spectrum's base peak. Raw intensities (any above 1) are rescaled by the spectrum's base peak automatically. Intensities already ≤ 1 are used as given, so they should be relative to the base peak (not, for example, normalized to the total ion current).
+- **Intensity scale.** Any scale works (raw counts or relative): spectra are prepared exactly as MIST's training data was. Peaks above the precursor m/z + 1 are dropped, intensities are scaled to the base peak and square-rooted, the 60 most intense peaks are kept, and subformulae are assigned within 20 ppm. The precursor m/z is read from `PEPMASS` in an MGF or a `precursor_mz` column in a table; if absent, it is computed from the formula and adduct.
 - **Training domain.** Labels come from ClassyFire. The classifier was trained on CANOPUS-Mol structures, and MIST on MassSpecGym positive-mode spectra (mostly [M+H]+ and [M+Na]+). Spectra, adducts or chemistry far from these may give unreliable scores.
 - **Rare classes.** Macro AP is much lower than sample AP, so rare classes are predicted less reliably than common ones.
 
