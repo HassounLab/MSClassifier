@@ -78,7 +78,7 @@ if __name__ == '__main__':
                 if max((json.load(open(f)).get('output_tbl') or {}).get('ms2_inten') or [0]) > 1)
     if n_raw:
         raise SystemExit(f'{n_raw} subformula files in {sub_dir} have intensities > 1 (raw counts). MIST expects '
-                         'relative intensities (base peak = 1); regenerate them with src/utils/mist_form.assign_subforms.')
+                         'relative intensities (base peak = 1); regenerate them with src/utils/mist_subformulae.assign_subforms.')
     device = torch.device(args.device)
     model = load_mist_encoder(str(checkpoint), device)
 

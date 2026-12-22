@@ -11,6 +11,7 @@ from src.utils.frigid import use_mist
 use_mist()
 from mist.utils.spectra_utils import assign_subforms as _mist_assign_subforms  # noqa: E402
 from mist.utils.spectra_utils import process_spec_file  # noqa: E402
+from mist.utils.chem_utils import VALID_MONO_MASSES, formula_to_dense, ion_to_mass  # noqa: E402
 
 
 def assign_subforms(form, peaks, ion_type, precursor_mz, mass_diff_thresh=20):
@@ -29,3 +30,8 @@ def assign_subforms(form, peaks, ion_type, precursor_mz, mass_diff_thresh=20):
     if spec is None or len(spec) == 0:
         return empty
     return _mist_assign_subforms(form, spec, ion_type, mass_diff_thresh=mass_diff_thresh)
+
+
+def ion_mz(formula, ion_type):
+    """m/z of the neutral formula with adduct ion_type, from MIST's element and adduct masses."""
+    return float(formula_to_dense(formula).dot(VALID_MONO_MASSES)) + ion_to_mass[ion_type]

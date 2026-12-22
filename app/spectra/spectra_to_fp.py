@@ -25,9 +25,10 @@ not the ion formula) and the adduct (e.g. [M+H]+). Then one of:
                        e.g. from MIST / SIRIUS-style annotation
 
 Intensities: with --peaks any scale works (raw counts or relative), because each spectrum is scaled to its
-base peak before the square root. With --subformula_* the intensities are used as given, so they should be
-relative to the base peak; any spectrum with an intensity > 1 is treated as raw counts, reported, and
-rescaled by its largest annotated peak (the full spectrum's base peak is not known).
+base peak before the square root. With --subformula_table the intensities should be relative to the base peak
+of the full spectrum; they are square-rooted, as MIST's training data was. --subformula_dir JSONs are used as
+given (MIST's own files are already square-rooted). In both, a spectrum with an intensity > 1 is treated as raw
+counts, reported, and rescaled by its largest annotated peak (the full spectrum's base peak is not known).
 
   python app/spectra/spectra_to_fp.py --peaks my_spectra.mgf --out_pkl mist_fp.pkl \
       [--predict_out predictions.tsv] [--frigid_root third_party/frigid]
@@ -48,9 +49,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))           # app/: inference.py, msclassifier.py
 sys.path.insert(0, str(HERE.parent.parent))    # repository root: src/ (subformula assignment)
 
-from src.definitions_canopus import VALID_MONO_MASSES, ion_to_mass  # noqa: E402
-from src.utils.mist_form import formula_to_dense  # noqa: E402
-from src.utils.mist_subformulae import assign_subforms  # noqa: E402
+from src.utils.mist_subformulae import assign_subforms, ion_mz  # noqa: E402
 from src.utils.frigid import use_mist  # noqa: E402
 
 ID_COLS = ("identifier", "id", "spec_id", "name", "spec")
@@ -165,7 +164,7 @@ def write_from_peaks(spectra, out_dir, thresh):
             pk[:, 1] = _norm(pk[:, 1]); RESCALED["peaks"].append(s["id"])
         form, adduct = str(s["formula"]).strip(), str(s["adduct"]).replace(" ", "")
         try:
-            prec = s.get("precursor_mz") or float(formula_to_dense(form).dot(VALID_MONO_MASSES)) + ion_to_mass[adduct]
+            prec = s.get("precursor_mz") or ion_mz(form, adduct)
             res = assign_subforms(form, pk, adduct, precursor_mz=prec, mass_diff_thresh=thresh)
         except Exception as e:  # noqa: BLE001
             skipped.append((s["id"], f"assign_subforms failed: {e!r}")); continue
@@ -182,9 +181,12 @@ def write_from_table(rows, out_dir):
         adduct = str(r["adduct"]).replace(" ", "")
         if not r["formula"] or not r["frags"]:
             skipped.append((r["id"], "missing formula or fragments")); continue
-        mono = [float(formula_to_dense(f).dot(VALID_MONO_MASSES)) + ion_to_mass[adduct] for f in r["frags"]]
+        mono = [ion_mz(f, adduct) for f in r["frags"]]
         mz = [m if m is not None else mo for m, mo in zip(r["mzs"], mono)]
-        tbl = {"mz": mz, "ms2_inten": [float(x) for x in r["intens"]], "mono_mass": mono,
+        it = np.asarray(r["intens"], dtype=float)
+        if it.size and it.max() > 1:                # raw counts -> largest annotated peak = 1
+            it = it / it.max(); RESCALED["subformulae"].append(r["id"])
+        tbl = {"mz": mz, "ms2_inten": np.sqrt(it).tolist(), "mono_mass": mono,   # square root, as MIST's training data
                "abs_mass_diff": [abs(a - b) for a, b in zip(mz, mono)], "mass_diff": [0.0] * len(mz),
                "formula": list(r["frags"]), "ions": [adduct] * len(mz)}
         json.dump({"cand_form": str(r["formula"]).strip(), "cand_ion": adduct, "output_tbl": tbl},
