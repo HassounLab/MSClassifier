@@ -19,34 +19,34 @@ parser.add_argument("--dpi", type=int, default=300)
 args = parser.parse_args()
 
 # Hardcoded data  (from casestudy_bio_combined_coverage.py, fine-tuned model)
-# N_GT = 64 unique spectra in the GT eval; N_PRED = 4307 combined dataset
+# N_GT = 64 unique spectra in the GT eval; N_PRED = 4271 combined dataset
 # gt_pct and s2_pct are already percentages from the script output
 N_GT   = 64
-N_PRED = 4307
+N_PRED = 4271
 
 # (class_name, gt_pct, s2_pct)
 # Union of top-15 predicted + GT top-15 extras, de-duped
 DATA = [
-    # Top-15 by predicted abundance (CANOPUS-only model = official MSClassifier, 2026-10-23 rerun)
-    ("Organooxygen compounds",           85.9,  88.8),
-    ("Organic oxides",                   81.2,  81.8),
-    ("Organonitrogen compounds",         25.0,  54.4),
-    ("Carboxylic acids and derivatives", 62.5,  53.9),
-    ("Oxacyclic compounds",              21.9,  51.7),
-    ("Benzene and substituted derivs.",  59.4,  37.1),
-    ("Azacyclic compounds",              12.5,  35.5),
-    ("Heteroaromatic compounds",         26.6,  35.0),
-    ("Oxanes",                            7.8,  23.1),
-    ("Fatty Acyls",                      37.5,  18.5),
-    ("Benzopyrans",                      17.2,  17.9),
-    ("Phenols",                          56.2,  17.8),
-    ("Phenol ethers",                    12.5,  16.5),
-    ("Pyrans",                           17.2,  16.1),
-    ("Vinylogous acids",                 15.6,  11.1),
+    # Top-15 by predicted abundance (CANOPUS-only model, 2026-12-11 rerun with MIST's spectrum preparation)
+    ("Organooxygen compounds",           85.9,  88.9),
+    ("Organic oxides",                   81.2,  81.9),
+    ("Organonitrogen compounds",         25.0,  54.0),
+    ("Carboxylic acids and derivatives", 62.5,  54.7),
+    ("Oxacyclic compounds",              21.9,  52.6),
+    ("Benzene and substituted derivs.",  59.4,  32.0),
+    ("Azacyclic compounds",              12.5,  35.4),
+    ("Heteroaromatic compounds",         26.6,  33.7),
+    ("Oxanes",                            7.8,  21.8),
+    ("Fatty Acyls",                      37.5,  17.7),
+    ("Benzopyrans",                      17.2,  17.5),
+    ("Phenols",                          56.2,  17.4),
+    ("Phenol ethers",                    12.5,  16.0),
+    ("Pyrans",                           17.2,  17.0),
+    ("Vinylogous acids",                 15.6,  11.0),
     # GT top-15 classes not in the predicted top-15
-    ("Cinnamic acids and derivatives",   35.9,   1.1),
-    ("Hydroxy acids and derivatives",    17.2,   2.5),
-    ("Flavonoids",                       15.6,   5.7),
+    ("Cinnamic acids and derivatives",   35.9,   1.5),
+    ("Hydroxy acids and derivatives",    17.2,   2.9),
+    ("Flavonoids",                       15.6,   5.6),
 ]
 
 # Sort by GT pct descending (largest GT at top in horizontal chart)
@@ -104,7 +104,7 @@ ax.set_xlim(0, 100)
 # Legend
 patches = [
     mpatches.Patch(color=COLOR_GT, alpha=0.88, label=f"Author annotations  (n = {N_GT} annotations)"),
-    mpatches.Patch(color=COLOR_S2, alpha=0.88, label=f"MSClassifier predicted  (n = {N_PRED} spectra, thr = 0.5)"),
+    mpatches.Patch(color=COLOR_S2, alpha=0.88, label=f"MSClassifier predicted  (n = {N_PRED} spectra, thr = 0.497)"),
 ]
 ax.legend(handles=patches, loc="lower right", frameon=False,
           fontsize=7.5, handlelength=1.1, handleheight=0.9)
