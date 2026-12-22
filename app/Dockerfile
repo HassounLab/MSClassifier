@@ -20,6 +20,7 @@ RUN pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu \
 
 # subformula assignment from src/, FRIGID's MIST code, license and weights, then the app, model and examples
 COPY --chown=app:app src/__init__.py src/definitions_canopus.py src/
+COPY --chown=app:app src/models/__init__.py src/models/hmcnf.py src/models/
 COPY --chown=app:app src/utils/__init__.py src/utils/mist_form.py src/utils/
 COPY --chown=app:app third_party/frigid third_party/frigid
 COPY --chown=app:app app app

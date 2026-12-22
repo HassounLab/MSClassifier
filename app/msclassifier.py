@@ -11,57 +11,22 @@ Needs torch, numpy, pandas and safetensors. rdkit is needed only for structure i
 import json
 import os
 import pickle
+import sys
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # repository root, for src/
+from src.models.hmcnf import HMCNFHead  # noqa: E402
 
 LEVELS = ("superclass", "class", "subclass")   # the HMCN-F head's three outputs (the network needs all three)
 # Levels this release returns. Only the class level has reported metrics, so superclass and subclass are
 # computed by the network but not returned. To expose them, add them here (and to ENABLED_LEVELS in app.py).
 ENABLED_LEVELS = ("class",)
-
-
-class HMCNFHead(nn.Module):
-    """HMCN-F head, copied from src/models/classifier_heads.py (no intermediate tier).
-
-    Same parameter names as the training code, so the weights load with strict=True.
-    """
-
-    def __init__(self, in_dim, n_superclass, n_class, n_subclass, dropout, h_size):
-        super().__init__()
-        self.dropout = dropout
-        self.global1 = nn.Linear(in_dim, h_size)
-        self.global2 = nn.Linear(h_size + in_dim, h_size)
-        self.global3 = nn.Linear(h_size + in_dim, h_size)
-        self.local1 = nn.Linear(h_size, h_size)
-        self.localOut1 = nn.Linear(h_size, n_superclass)
-        self.local2 = nn.Linear(h_size, h_size)
-        self.localOut2 = nn.Linear(h_size, n_class)
-        self.local3 = nn.Linear(h_size, h_size)
-        self.localOut3 = nn.Linear(h_size, n_subclass)
-        self.bn1 = nn.BatchNorm1d(h_size)
-        self.bnL1 = nn.BatchNorm1d(h_size)
-        self.bn2 = nn.BatchNorm1d(h_size)
-        self.bnL2 = nn.BatchNorm1d(h_size)
-        self.bn3 = nn.BatchNorm1d(h_size)
-        self.bnL3 = nn.BatchNorm1d(h_size)
-
-    def forward(self, x):
-        t = self.training
-        Ag1 = F.dropout(self.bn1(F.relu(self.global1(x))), p=self.dropout, training=t)
-        Al1 = F.dropout(self.bnL1(F.relu(self.local1(Ag1))), p=self.dropout, training=t)
-        sc_logits = self.localOut1(Al1)
-        Ag2 = F.dropout(self.bn2(F.relu(self.global2(torch.cat([Ag1, x], dim=1)))), p=self.dropout, training=t)
-        Al2 = F.dropout(self.bnL2(F.relu(self.local2(Ag2))), p=self.dropout, training=t)
-        cl_logits = self.localOut2(Al2)
-        Ag3 = F.dropout(self.bn3(F.relu(self.global3(torch.cat([Ag2, x], dim=1)))), p=self.dropout, training=t)
-        Al3 = F.dropout(self.bnL3(F.relu(self.local3(Ag3))), p=self.dropout, training=t)
-        sub_logits = self.localOut3(Al3)
-        return sc_logits, cl_logits, sub_logits
 
 
 class MSClassifier(nn.Module):

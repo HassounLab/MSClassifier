@@ -3,6 +3,8 @@
 !app/
 !src/__init__.py
 !src/definitions_canopus.py
+!src/models/__init__.py
+!src/models/hmcnf.py
 !src/utils/__init__.py
 !src/utils/mist_form.py
 !third_party/frigid/
