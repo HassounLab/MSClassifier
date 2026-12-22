@@ -48,6 +48,7 @@ sys.path.insert(0, str(HERE.parent.parent))    # repository root: src/ (subformu
 
 from src.definitions_canopus import VALID_MONO_MASSES, ion_to_mass  # noqa: E402
 from src.utils.mist_form import assign_subforms, formula_to_dense  # noqa: E402
+from src.utils.frigid import use_mist  # noqa: E402
 
 ID_COLS = ("identifier", "id", "spec_id", "name", "spec")
 FORMULA_COLS = ("formula", "precursor_formula", "molecular_formula")
@@ -217,16 +218,6 @@ def report_rescaled():
                   f"rescaled by {how}: {ids[:5]}{' ...' if len(ids) > 5 else ''}", file=sys.stderr)
 
 
-def register_mist_packages(src_dir):
-    """Register FRIGID's mist and mist.data package folders without running their __init__.py, which
-    imports FRIGID's training-data code (h5py, dlm, ...). Inference needs none of it; app.py does the same."""
-    import types
-    for pkg in ("mist", "mist.data"):
-        m = types.ModuleType(pkg)
-        m.__path__ = [str(Path(src_dir, *pkg.split(".")))]
-        sys.modules.setdefault(pkg, m)
-
-
 def check_adducts(subform_dir, ids):
     from mist.utils.chem_utils import ION_LST
     bad = {}
@@ -290,10 +281,7 @@ def main(argv=None):
     a = p.parse_args(argv)
 
     root = Path(a.frigid_root).resolve()
-    for d in (root, root / "src"):
-        if str(d) not in sys.path:
-            sys.path.insert(0, str(d))
-    register_mist_packages(root / "src")
+    use_mist(root)
     ckpt = Path(a.checkpoint) if a.checkpoint else root / "checkpoints" / "mist_msg.pt"
     import torch
     device = a.device or ("cuda" if torch.cuda.is_available() else "cpu")

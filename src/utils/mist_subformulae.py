@@ -4,27 +4,11 @@ FRIGID's process_spec_file (merge peaks at 4-decimal m/z, drop peaks above precu
 base peak = 1, square root, keep the 60 most intense above 0.001), then FRIGID's assign_subforms.
 The code is used from third_party/frigid, not copied.
 """
-import sys
-import types
-from pathlib import Path
-
 import numpy as np
 
-FRIGID_SRC = Path(__file__).resolve().parents[2] / "third_party" / "frigid" / "src"
+from src.utils.frigid import use_mist
 
-
-def _register_mist():
-    """Register FRIGID's mist and mist.data package folders without running their __init__.py, which
-    imports FRIGID's training-data code (h5py, dlm, ...) that subformula assignment does not need."""
-    if str(FRIGID_SRC) not in sys.path:
-        sys.path.insert(0, str(FRIGID_SRC))
-    for pkg in ("mist", "mist.data"):
-        m = types.ModuleType(pkg)
-        m.__path__ = [str(Path(FRIGID_SRC, *pkg.split(".")))]
-        sys.modules.setdefault(pkg, m)
-
-
-_register_mist()
+use_mist()
 from mist.utils.spectra_utils import assign_subforms as _mist_assign_subforms  # noqa: E402
 from mist.utils.spectra_utils import process_spec_file  # noqa: E402
 

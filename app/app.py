@@ -23,15 +23,10 @@ FRIGID_ROOT = os.environ.get("FRIGID_ROOT") or os.path.normpath(os.path.join(HER
 MIST_CKPT = os.environ.get("MIST_CKPT", os.path.join(FRIGID_ROOT, "checkpoints", "mist_msg.pt"))
 ION_LST = ["[M+H]+", "[M+Na]+"]                      # replaced by MIST's full list below if MIST loads
 try:
-    sys.path.insert(0, os.path.join(FRIGID_ROOT, "src"))       # FRIGID's mist package
+    sys.path.insert(0, os.path.dirname(HERE))                  # repository root, for src/
     sys.path.insert(0, os.path.join(HERE, "spectra"))
-    # Load only the MIST modules inference needs. Registering these two package folders directly skips
-    # their __init__.py, which imports FRIGID's training-data code (h5py, safe-mol, transformers, ...).
-    import types
-    for _pkg in ("mist", "mist.data"):
-        _m = types.ModuleType(_pkg)
-        _m.__path__ = [os.path.join(FRIGID_ROOT, "src", *_pkg.split("."))]
-        sys.modules.setdefault(_pkg, _m)
+    from src.utils.frigid import use_mist
+    use_mist(FRIGID_ROOT)                                      # FRIGID's mist package, inference modules only
     import spectra_to_fp as s2f
     from run_mist_inference import load_mist_encoder
     from mist.utils.chem_utils import ION_LST                  # adduct strings MIST supports
