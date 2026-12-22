@@ -170,22 +170,13 @@ EXAMPLE_SMILES = 'CC(=O)Oc1ccccc1C(=O)O\nCN1C=NC2=C1C(=O)N(C(=O)N2C)C'   # aspir
 
 def _first_example_spectrum(path):
     """[peaks text, formula, adduct] of the first spectrum in the example MGF, for the Spectrum tab's example."""
-    meta, peaks = {}, []
     try:
-        for line in open(path):
-            line = line.strip()
-            if line == 'END IONS':
-                break
-            if '=' in line:
-                key, val = line.split('=', 1)
-                meta[key.upper()] = val
-            elif line and line != 'BEGIN IONS':
-                peaks.append(line)
-    except OSError:
+        s = s2f.read_mgf(path)[0]                   # the spectrum route's own MGF reader
+    except (NameError, OSError, IndexError):        # spectrum route unavailable, or no example file
         return None
-    if not peaks or 'FORMULA' not in meta:
+    if len(s['peaks']) == 0 or not s['formula']:
         return None
-    return ['\n'.join(peaks), meta['FORMULA'], meta.get('ADDUCT', '[M+H]+')]
+    return ['\n'.join(f'{mz} {inten}' for mz, inten in s['peaks']), s['formula'], s['adduct'] or '[M+H]+']
 
 
 EXAMPLE_SPECTRUM = _first_example_spectrum(EXAMPLE_MGF)
