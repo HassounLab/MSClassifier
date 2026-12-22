@@ -1,7 +1,0 @@
-torch>=1.12
-numpy
-pandas
-safetensors
-huggingface_hub
-# optional, for --smiles / --inchi / --sdf
-rdkit
