@@ -28,7 +28,7 @@ try:
     from src.utils.frigid import use_mist
     use_mist(FRIGID_ROOT)                                      # FRIGID's mist package, inference modules only
     import spectra_to_fp as s2f
-    from run_mist_inference import load_mist_encoder
+    from src.utils.mist_encoder import load_mist_encoder
     from mist.utils.chem_utils import ION_LST                  # adduct strings MIST supports
     MIST = load_mist_encoder(MIST_CKPT, torch.device("cpu"))
     MIST_ERROR = None

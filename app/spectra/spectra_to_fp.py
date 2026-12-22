@@ -235,17 +235,11 @@ def run_mist(subform_dir, ids_forms, ckpt, device, instrument, batch_size, model
     import torch
     from tqdm import tqdm
     from mist.data.data import Spectra
-    from mist.data.featurizers import get_paired_featurizer
-    from run_mist_inference import ENCODER_CONFIG, load_mist_encoder
+    from src.utils.mist_encoder import get_featurizer, load_mist_encoder
 
     if model is None:
         model = load_mist_encoder(str(ckpt), torch.device(device))
-    feat = get_paired_featurizer(          # same settings as run_mist_inference.py
-        spec_features="peakformula", mol_features="fingerprint", subform_folder=str(subform_dir),
-        fp_names=["morgan4096"], magma_modulo=ENCODER_CONFIG["magma_modulo"],
-        cls_type=ENCODER_CONFIG["cls_type"], inten_transform=ENCODER_CONFIG["inten_transform"],
-        inten_prob=ENCODER_CONFIG["inten_prob"], remove_prob=ENCODER_CONFIG["remove_prob"],
-    ).spec_featurizer
+    feat = get_featurizer(subform_dir).spec_featurizer
     preds = {}
     for k in tqdm(range(0, len(ids_forms), batch_size), desc="MIST", disable=not progress):
         chunk = ids_forms[k:k + batch_size]
