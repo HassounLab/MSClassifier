@@ -16,7 +16,7 @@ import tqdm
 
 import ast
 
-from src.notebook.progress import time_tqdm
+from src.analysis.progress import time_tqdm
 from src.utils.eval import get_ontology_dict
 
 from sklearn.metrics import average_precision_score as APS

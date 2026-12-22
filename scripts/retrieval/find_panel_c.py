@@ -1,7 +1,7 @@
 import pickle, json
 import numpy as np
 import pandas as pd
-from src.notebook.eval import Evaluate
+from src.analysis.eval import Evaluate
 GNN_THR = 0.487
 STAGES = {'s1': 'results/retrieval_per_spectrum_and_mist_hmcnf_s1.tsv', 's2': 'results/retrieval_per_spectrum_and_mist_hmcnf_s2.tsv'}
 gym_df = pd.read_csv('data/msgym/MassSpecGym.tsv', sep='\t')

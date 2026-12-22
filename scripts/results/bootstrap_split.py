@@ -5,7 +5,7 @@ import sys, json, pickle, warnings
 import numpy as np
 import pandas as pd
 warnings.filterwarnings('ignore')
-from src.notebook.eval import Evaluate, get_metrics
+from src.analysis.eval import Evaluate, get_metrics
 from src.utils.eval import get_ontology_dict
 
 split = sys.argv[1]

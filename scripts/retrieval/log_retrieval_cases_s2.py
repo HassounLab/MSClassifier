@@ -7,8 +7,8 @@ import sys
 import tqdm as tqdm_module
 
 sys.path.insert(0, 'src')
-from src.notebook.eval import Evaluate
-from src.notebook.retrieval import Retrieval
+from src.analysis.eval import Evaluate
+from src.analysis.retrieval import Retrieval
 from src.utils.eval import get_ontology_dict
 
 GCN_VAL_PREDS_PATH   = 'results/20260826_gcn_val_eval/preds.pkl'

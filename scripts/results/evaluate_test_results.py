@@ -2,7 +2,7 @@
 
 All rows share one evaluator, set up exactly as in the earlier per-row scripts: Evaluate on
 MassSpecGym with ClassyFire tier 3, the MCES split, the CANOPUS predictions, and the
-valid_canopus_idx mask. AP_spec / AP_class / Precision@k come from src.notebook.eval.get_metrics
+valid_canopus_idx mask. AP_spec / AP_class / Precision@k come from src.analysis.eval.get_metrics
 (1,000 resamples; resample i uses np.random.default_rng(i)), so a row's numbers do not depend on
 which other rows run in the same process. Rows marked binned also report AP_class for rare / mid /
 common classes (tertiles of total positive count), bootstrapped the same way.
@@ -129,7 +129,7 @@ def main():
             sys.exit(f'{stem}: expected exactly 1 match for results/{folder}/preds.pkl, found {len(hits)}')
         todo.append((stem, label, hits[0], splits, is_binned))
 
-    from src.notebook.eval import Evaluate, get_metrics
+    from src.analysis.eval import Evaluate, get_metrics
     from src.utils.eval import get_ontology_dict
 
     gym_df = pd.read_csv('data/msgym/MassSpecGym.tsv', sep='\t')

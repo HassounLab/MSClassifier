@@ -24,11 +24,11 @@ from matplotlib.patches import Rectangle
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import LogNorm
 
-from src.notebook.progress import time_tqdm
-from src.notebook.eval import Evaluate
+from src.analysis.progress import time_tqdm
+from src.analysis.eval import Evaluate
 from src.utils.eval import get_ontology_dict
 
-from src.notebook.utils import save_figure
+from src.analysis.figures import save_figure
 
 from sklearn.linear_model import LinearRegression
 
