@@ -24,7 +24,6 @@ MIST_CKPT = os.environ.get("MIST_CKPT", os.path.join(FRIGID_ROOT, "checkpoints",
 ION_LST = ["[M+H]+", "[M+Na]+"]                      # replaced by MIST's full list below if MIST loads
 try:
     sys.path.insert(0, os.path.dirname(HERE))                  # repository root, for src/
-    sys.path.insert(0, os.path.join(HERE, "spectra"))
     from src.utils.frigid import use_mist
     use_mist(FRIGID_ROOT)                                      # FRIGID's mist package, inference modules only
     import spectra_to_fp as s2f

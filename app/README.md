@@ -72,7 +72,7 @@ AP<sub>spec</sub> is average precision computed per spectrum and averaged over s
 | `../third_party/frigid/` | MIST's code (`src/mist`) and license from [FRIGID](https://github.com/coleygroup/FRIGID) (Apache-2.0), plus its weights (`checkpoints/mist_msg.pt`, downloaded, not in git); our two one-line changes are listed in `MODIFICATIONS.md` there |
 | `msclassifier.py`, `inference.py` | Standalone model and command-line interface |
 | `app.py`, `requirements-app.txt` | Local web app and the package versions it was tested with (see [Web app](#web-app)) |
-| `spectra/` | Spectra front end: `spectra_to_fp.py`; the MIST encoder settings and loader are shared with the research code (`src/utils/mist_encoder.py`), and spectrum preparation and subformula assignment run FRIGID's own code (`src/utils/mist_subformulae.py`) |
+| `spectra_to_fp.py` | Spectra front end; the MIST encoder settings and loader are shared with the research code (`src/utils/mist_encoder.py`), and spectrum preparation and subformula assignment run FRIGID's own code (`src/utils/mist_subformulae.py`) |
 | `examples/` | Five MassSpecGym test spectra: MIST fingerprints (`.npz`), structures, expected predictions, and the spectra as `.mgf` |
 
 ## Limitations

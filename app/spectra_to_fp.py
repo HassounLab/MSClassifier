@@ -30,7 +30,7 @@ of the full spectrum; they are square-rooted, as MIST's training data was. --sub
 given (MIST's own files are already square-rooted). In both, a spectrum with an intensity > 1 is treated as raw
 counts, reported, and rescaled by its largest annotated peak (the full spectrum's base peak is not known).
 
-  python app/spectra/spectra_to_fp.py --peaks my_spectra.mgf --out_pkl mist_fp.pkl \
+  python app/spectra_to_fp.py --peaks my_spectra.mgf --out_pkl mist_fp.pkl \
       [--predict_out predictions.tsv] [--frigid_root third_party/frigid]
 """
 import argparse
@@ -44,10 +44,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent         # app/: inference.py, msclassifier.py
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))           # app/: inference.py, msclassifier.py
-sys.path.insert(0, str(HERE.parent.parent))    # repository root: src/ (subformula assignment)
+sys.path.insert(0, str(HERE.parent))           # repository root: src/
 
 from src.utils.mist_subformulae import assign_subforms, ion_mz  # noqa: E402
 from src.utils.frigid import use_mist  # noqa: E402
@@ -278,7 +277,7 @@ def main(argv=None):
     src.add_argument("--peaks", help=".mgf or MassSpecGym-style .tsv/.csv with m/z-intensity pairs")
     src.add_argument("--subformula_table", help=".tsv/.csv/.jsonl of subformula-intensity pairs")
     src.add_argument("--subformula_dir", help="folder of MIST subformula JSONs")
-    p.add_argument("--frigid_root", default=str(HERE.parent.parent / "third_party" / "frigid"),
+    p.add_argument("--frigid_root", default=str(HERE.parent / "third_party" / "frigid"),
                    help="folder with FRIGID's src/mist and checkpoints/ (default: third_party/frigid)")
     p.add_argument("--checkpoint", default=None, help="MIST weights (default <frigid_root>/checkpoints/mist_msg.pt)")
     p.add_argument("--out_pkl", required=True, help="{id: 4096-d fingerprint} pickle (input to inference.py --fp)")
@@ -332,7 +331,7 @@ def main(argv=None):
     print(f"wrote {a.out_pkl} ({len(preds)} fingerprints)", file=sys.stderr)
     if a.predict_out:
         import inference
-        inference.main(["--fp", a.out_pkl, "--model", str(HERE.parent), "--out", a.predict_out])
+        inference.main(["--fp", a.out_pkl, "--model", str(HERE), "--out", a.predict_out])
     if tmp:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
