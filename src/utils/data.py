@@ -7,7 +7,7 @@ import pickle
 import numba as nb
 
 from src.data.transforms import SpecBinner, SpecBinnerPrec, SpecBinnerLog, SpecFormulaFeaturizer, SpecFormulaMzFeaturizer, SpecMzIntTokenizer
-from src.data.transformers import ClassyFireTransform
+from src.data.transforms import ClassyFireTransform
 from src.data.transforms import FormulaFeaturizer
 from src.data.transforms import SpecValenceFeaturizer
 
