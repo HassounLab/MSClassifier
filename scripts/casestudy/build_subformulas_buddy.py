@@ -52,8 +52,9 @@ def main(args):
     buddy = pd.read_csv(args.buddy_tsv, sep='\t')
     buddy = buddy[buddy['formula_rank_1'].notna() & (buddy['formula_rank_1'] != 'NA')]
     gt_ids = set(pd.read_csv(args.gt_ids_tsv, sep='\t')['Alignment ID'].astype(str))
-    buddy['identifier'] = buddy['identifier'].astype(str)
-    buddy = buddy[~buddy['identifier'].isin(gt_ids)].reset_index(drop=True)
+    # MSBuddy numbers spectra from 0 in file order; GNPS SCANS (and Alignment IDs) start at 1
+    buddy['scan'] = buddy['identifier'].astype(int) + 1
+    buddy = buddy[~buddy['scan'].astype(str).isin(gt_ids)].reset_index(drop=True)
     print(f'Novel BUDDY spectra: {len(buddy)}')
 
     print('Parsing MGF...')
@@ -80,11 +81,18 @@ def main(args):
                         peaks.append([float(parts[0]), float(parts[1])])
     print(f'  {len(spectra)} spectra loaded')
 
+    # every BUDDY row must describe the spectrum it is attached to
+    ppm = [abs(r['mz'] - spectra[r['scan']]['pepmass']) / spectra[r['scan']]['pepmass'] * 1e6
+           for _, r in buddy.iterrows() if r['scan'] in spectra]
+    n_off = sum(x > 10 for x in ppm)
+    print(f'  BUDDY precursor m/z vs GNPS PEPMASS: {len(ppm)} rows checked, max {max(ppm):.2f} ppm, {n_off} over 10 ppm')
+    assert n_off == 0, 'BUDDY rows do not line up with the GNPS scans; check the identifier offset'
+
     labels_rows = []; split_rows = []
     n_no_match = n_empty = n_error = 0
 
     for _, row in tqdm(buddy.iterrows(), total=len(buddy)):
-        scan_id = int(row['identifier'])
+        scan_id = int(row['scan'])
         spec_name = str(scan_id)
         formula = str(row['formula_rank_1']).strip()
         if scan_id not in spectra:
