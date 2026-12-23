@@ -14,29 +14,30 @@ This is the MSClassifier model from the paper:
 | Outputs | Scores for 765 ClassyFire classes (independent sigmoids, not calibrated probabilities) |
 | Parameters | ≈15 M (`model.safetensors`, fp32) |
 
-**Quick start:** with [Docker Desktop](https://www.docker.com/products/docker-desktop/) open, (in terminal) `docker run --rm -p 7860:7860 ghcr.io/hassounlab/msclassifier` starts the [web app](#web-app); then open http://127.0.0.1:7860.
+**Quick start:** with [Docker Desktop](https://www.docker.com/products/docker-desktop/) open, download the model weights into this repository and build the app's image (steps below), then `docker run --rm -p 7860:7860 msclassifier` starts the [web app](#web-app); open http://127.0.0.1:7860.
 
 ## Web app
 
 The easiest way to use MSClassifier. It runs locally and opens in your web browser. Nothing you enter is uploaded anywhere.
 
-Docker runs the app from a ready-made package that already contains everything it needs, including MIST for the spectrum tabs. Nothing else needs to be installed.
+Docker builds the app into a package that contains everything it needs, including MIST for the spectrum tabs. Nothing else needs to be installed.
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it. Wait until it shows that the engine is running. (On Windows, the installer also sets up WSL 2.)
-2. In a terminal (Terminal on macOS or Linux, PowerShell or Git Bash on Windows), run:
+2. Clone this repository. In a terminal at its root (Terminal on macOS or Linux, Git Bash on Windows), download the model weights from Zenodo ([record 25553537](https://zenodo.org/records/25553537)) and unzip them in place. This puts `model.safetensors` in `app/` and MIST's `mist_msg.pt` in `third_party/frigid/checkpoints/`:
 ```bash
-docker run --rm -p 7860:7860 ghcr.io/hassounlab/msclassifier
+curl -L -A "MSClassifier-setup (+https://github.com/HassounLab/MSClassifier)" -o MSClassifier_weights.zip "https://zenodo.org/records/25553537/files/MSClassifier_weights.zip?download=1"
+unzip MSClassifier_weights.zip
 ```
-The first run downloads the app, which takes a few minutes; later runs start in seconds.
+You can also download the zip from the record page and extract it at the repository root. To check the download, its SHA-256 is `3aa4d75da8b0d87504af8204ab172b092cb2f2ffd1bf5b7cec70f4a2483c73aa`.
 
-3. Open http://127.0.0.1:7860 in your browser. Press Ctrl+C in the terminal to stop the app.
-
-**Build the image yourself (optional).** The Dockerfile, the app and model code, and MIST's code from FRIGID (in `third_party/frigid/`, with FRIGID's license) are in this repository. The two weight files are not: download `model.safetensors` into `app/` and `mist_msg.pt` into `third_party/frigid/checkpoints/` from Zenodo (TODO: record link). Then, from the repository root:
+3. Build the image and start the app:
 ```bash
 docker build -f app/Dockerfile -t msclassifier .
 docker run --rm -p 7860:7860 msclassifier
 ```
-Then open http://127.0.0.1:7860. Do not open the URL shared by the docker command in the terminal, it will not work.
+The first build takes a few minutes; later runs start in seconds.
+
+4. Open http://127.0.0.1:7860 in your browser. Do not open the URL shared by the docker command in the terminal, it will not work. Press Ctrl+C in the terminal to stop the app.
 
 ### Using the app
 
