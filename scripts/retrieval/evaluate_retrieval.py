@@ -2,8 +2,8 @@ import pandas as pd
 import numpy as np
 import pickle
 import json
-from src.notebook.eval import Evaluate
-from src.notebook.retrieval import Retrieval
+from src.analysis.eval import Evaluate
+from src.analysis.retrieval import Retrieval
 from src.utils.eval import get_ontology_dict
 
 from rdkit import Chem

@@ -3,7 +3,7 @@ build_subformulas_buddy.py
 
 Builds MIST input data from MSBuddy formula assignments for spectra
 not covered by manual annotations (Table S1/S2 from Tinte et al.).
-Assigns subformulas using mist_form.assign_subforms.
+Assigns subformulas with MIST's own preprocessing (src/utils/mist_subformulae.py).
 
 Usage:
     python scripts/build_subformulas_buddy.py \
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from src.utils.mist_form import assign_subforms
+from src.utils.mist_subformulae import assign_subforms
 
 
 def parse_args():
@@ -92,7 +92,7 @@ def main(args):
         spec = spectra[scan_id]
         peaks_arr = spec['peaks'].copy()
         try:
-            result = assign_subforms(formula, peaks_arr, adduct)
+            result = assign_subforms(formula, peaks_arr, adduct, precursor_mz=spec['pepmass'])
             if result['output_tbl'] is None:
                 n_empty += 1; continue
             if len(peaks_arr) > 0:
@@ -109,11 +109,8 @@ def main(args):
                 ms_lines.append(f'{mz} {inten}')
             with open(f'{args.out_dir}/spec_files/{spec_name}.ms', 'w') as f:
                 f.write('\n'.join(ms_lines))
-            subform_data = result['output_tbl']
-            subform_data['cand_form'] = formula
-            subform_data['cand_ion'] = adduct
             with open(f'{args.out_dir}/subformulae/default_subformulae/{spec_name}.json', 'w') as f:
-                json.dump({'output_tbl': subform_data}, f)
+                json.dump({'cand_form': formula, 'cand_ion': adduct, 'output_tbl': result['output_tbl']}, f)
             labels_rows.append({'dataset': 'CaseStudy', 'spec': spec_name,
                 'ionization': adduct, 'formula': formula,
                 'smiles': 'C', 'inchikey': 'UNKNOWN', 'instrument': 'Unknown'})

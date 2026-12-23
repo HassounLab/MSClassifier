@@ -4,7 +4,7 @@ match_annotations.py
 Matches Tinte et al. (2022) positive-mode metabolite annotations to scan IDs:
 - Table S1: uses authoritative scan IDs directly from Tinte's GNPS job
   (task=3acba582a78a40dd8618d9cfc1c0ea16), with compound metadata mapped manually
-- Table S2: uses m/z + RT matching (+-10 ppm, +-0.2 min) against GNPS feature table
+- Table S2: uses m/z + RT matching (+-10 ppm, +-0.3 min) against GNPS feature table
 
 Then generates subformula JSONs using known molecular formulas, bypassing SIRIUS.
 
@@ -14,7 +14,7 @@ Usage:
         --mgf data/casestudy_bio/pos/GnpsMgf_0_20215191223.mgf \
         --output_dir data/casestudy_bio/pos/manual_annotations \
         --ppm_tol 10.0 \
-        --rt_tol 0.2 \
+        --rt_tol 0.3 \
         --adduct '[M+H]+'
 """
 
@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from src.utils.mist_form import assign_subforms
+from src.utils.mist_subformulae import assign_subforms
 
 S1_SCANS = [
     (76,   '4-aminobutanoate',                'C4H9NO2',    'Carboxylic acids and derivatives'),
@@ -145,7 +145,7 @@ def main():
     parser.add_argument('--mgf', default='data/casestudy_bio/pos/GnpsMgf_0_20215191223.mgf')
     parser.add_argument('--output_dir', default='data/casestudy_bio/pos/manual_annotations')
     parser.add_argument('--ppm_tol', type=float, default=10.0)
-    parser.add_argument('--rt_tol', type=float, default=0.2)
+    parser.add_argument('--rt_tol', type=float, default=0.3)
     parser.add_argument('--adduct', default='[M+H]+')
     args = parser.parse_args()
 
@@ -233,7 +233,7 @@ def main():
         peaks = spec['peaks']
 
         try:
-            result = assign_subforms(formula, peaks, adduct)
+            result = assign_subforms(formula, peaks, adduct, precursor_mz=spec['pepmass'])
             if result['output_tbl'] is not None:
                 out_path = os.path.join(subformula_dir, f'{scan_id}.json')
                 with open(out_path, 'w') as f:

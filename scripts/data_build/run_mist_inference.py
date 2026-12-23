@@ -8,70 +8,13 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # repository root, for src/
+from src.utils.mist_encoder import get_featurizer, load_mist_encoder  # noqa: E402
+
 def _setup_mist_imports(frigid_root: Path):
     frigid_root_str = str(frigid_root)
     if frigid_root_str not in sys.path:
         sys.path.insert(0, frigid_root_str)
-
-
-ENCODER_CONFIG = {
-    'form_embedder': 'pos-cos',
-    'output_size': 4096,
-    'hidden_size': 640,
-    'spectra_dropout': 0.1,
-    'peak_attn_layers': 2,
-    'num_heads': 8,
-    'set_pooling': 'cls',
-    'refine_layers': 4,
-    'pairwise_featurization': True,
-    'embed_instrument': False,
-    'inten_transform': 'float',
-    'magma_modulo': 2048,
-    'inten_prob': 0.1,
-    'remove_prob': 0.5,
-    'cls_type': 'ms1',
-    'spec_features': 'peakformula',
-    'mol_features': 'fingerprint',
-    'top_layers': 1,
-}
-
-
-def load_mist_encoder(ckpt_path: str, device: torch.device) -> torch.nn.Module:
-    from mist.models.spectra_encoder import SpectraEncoderGrowing
-    print(f'Loading MIST encoder from: {ckpt_path}')
-    encoder = SpectraEncoderGrowing(
-        form_embedder=ENCODER_CONFIG['form_embedder'],
-        output_size=ENCODER_CONFIG['output_size'],
-        hidden_size=ENCODER_CONFIG['hidden_size'],
-        spectra_dropout=ENCODER_CONFIG['spectra_dropout'],
-        peak_attn_layers=ENCODER_CONFIG['peak_attn_layers'],
-        num_heads=ENCODER_CONFIG['num_heads'],
-        set_pooling=ENCODER_CONFIG['set_pooling'],
-        refine_layers=ENCODER_CONFIG['refine_layers'],
-        pairwise_featurization=ENCODER_CONFIG['pairwise_featurization'],
-        embed_instrument=ENCODER_CONFIG['embed_instrument'],
-        inten_transform=ENCODER_CONFIG['inten_transform'],
-        magma_modulo=ENCODER_CONFIG['magma_modulo'],
-        inten_prob=ENCODER_CONFIG['inten_prob'],
-        remove_prob=ENCODER_CONFIG['remove_prob'],
-        cls_type=ENCODER_CONFIG['cls_type'],
-        spec_features=ENCODER_CONFIG['spec_features'],
-        mol_features=ENCODER_CONFIG['mol_features'],
-        top_layers=ENCODER_CONFIG['top_layers'],
-    )
-    checkpoint = torch.load(ckpt_path, map_location=device, weights_only=False)
-    if 'state_dict' in checkpoint:
-        state_dict = checkpoint['state_dict']
-        state_dict = {k.replace('encoder.', ''): v for k, v in state_dict.items() if k.startswith('encoder.')}
-        if not state_dict:
-            state_dict = checkpoint['state_dict']
-    else:
-        state_dict = checkpoint
-    encoder.load_state_dict(state_dict, strict=False)
-    print('Loaded MIST encoder weights')
-    encoder.to(device)
-    encoder.eval()
-    return encoder
 
 
 def load_split_data(data_dir: Path, split: str):
@@ -97,19 +40,9 @@ def load_split_data(data_dir: Path, split: str):
 
 
 def run_inference_on_split(split_data, subform_folder: str, model, device, split_name: str):
-    from mist.data import get_paired_featurizer, SpectraMolDataset
+    from mist.data import SpectraMolDataset
     from mist.data.datasets import get_paired_loader
-    featurizer = get_paired_featurizer(
-        spec_features='peakformula',
-        mol_features='fingerprint',
-        subform_folder=subform_folder,
-        fp_names=['morgan4096'],
-        magma_modulo=ENCODER_CONFIG['magma_modulo'],
-        cls_type=ENCODER_CONFIG['cls_type'],
-        inten_transform=ENCODER_CONFIG['inten_transform'],
-        inten_prob=ENCODER_CONFIG['inten_prob'],
-        remove_prob=ENCODER_CONFIG['remove_prob'],
-    )
+    featurizer = get_featurizer(subform_folder)
     dataset = SpectraMolDataset(split_data, featurizer)
     dataset.set_train_mode(False)
 
@@ -145,7 +78,7 @@ if __name__ == '__main__':
                 if max((json.load(open(f)).get('output_tbl') or {}).get('ms2_inten') or [0]) > 1)
     if n_raw:
         raise SystemExit(f'{n_raw} subformula files in {sub_dir} have intensities > 1 (raw counts). MIST expects '
-                         'relative intensities (base peak = 1); regenerate them with src/utils/mist_form.assign_subforms.')
+                         'relative intensities (base peak = 1); regenerate them with src/utils/mist_subformulae.assign_subforms.')
     device = torch.device(args.device)
     model = load_mist_encoder(str(checkpoint), device)
 

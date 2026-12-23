@@ -1,0 +1,40 @@
+{
+  "model_type": "msclassifier-hmcnf",
+  "fp_dim": 4096,
+  "final_embedding_dim": 1024,
+  "hmcnf_h_size": 1024,
+  "hmcnf_dropout": 0.3,
+  "levels": [
+    "superclass",
+    "class",
+    "subclass"
+  ],
+  "n_classes": {
+    "superclass": 31,
+    "class": 765,
+    "subclass": 1729
+  },
+  "reported_level": "class",
+  "fingerprint": {
+    "type": "Morgan (RDKit)",
+    "radius": 2,
+    "n_bits": 4096,
+    "chirality": false,
+    "rdkit_call": "AllChem.GetMorganFingerprintAsBitVect(mol, radius=2, nBits=4096)"
+  },
+  "inputs": {
+    "spectra": "MIST-predicted 4096-bit fingerprint (probabilities in [0, 1])",
+    "structures": "RDKit Morgan bits as above (the training input)"
+  },
+  "training": {
+    "data": "CANOPUS-Mol: RDKit fingerprints of the CANOPUS training structures (ClassyFire labels)",
+    "fine_tuning": null,
+    "max_epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "seed": 0,
+    "checkpoint_epoch": 84,
+    "checkpoint_selection": "best validation per-spectrum AP at the class level"
+  },
+  "label_source": "ClassyFire / ChemOnt"
+}

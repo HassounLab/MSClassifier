@@ -1,0 +1,14 @@
+# Packages for app.py (and inference.py), tested together on Python 3.12 (Linux).
+# For a smaller CPU-only PyTorch, install it first:
+#   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0
+numpy==1.26.4
+pandas==2.1.4
+rdkit==2024.3.2
+safetensors
+huggingface_hub==0.36.2
+tqdm
+dill
+gradio==4.44.1
+fastapi==0.115.6
+pydantic==2.10.6

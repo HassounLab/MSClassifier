@@ -547,7 +547,11 @@ class NPClassifierTransform(MolClassTransform):
         return class_dict, all_class_names
 
 class ClassyFireTransform(MolClassTransform):
-    def __init__(self, path_class_rep_dict, path_ontology, class_tier, all_class_names=None):
+
+    TIER_INT_TO_NAME = {2: 'superclass', 3: 'class', 4: 'subclass'}
+
+    def __init__(self, path_class_rep_dict, path_ontology, class_tier, 
+                 all_class_names=None, intermediate_nodes_path=None):
         super().__init__()
 
         self.path_class_rep_dict = path_class_rep_dict
@@ -555,28 +559,58 @@ class ClassyFireTransform(MolClassTransform):
         self.class_tier = class_tier
 
         self.class_dict, self.all_class_names = self._init_classes()
+
         if all_class_names is not None:
+            all_class_names_set = set(all_class_names)
             if self.class_dict is not None:
-                #self.class_dict = {curr_class:self.class_dict[curr_class] for curr_class in self.class_dict if curr_class in all_class_names}
-                self.class_dict = {curr_class:self.class_dict[curr_class] for curr_class in all_class_names}
-            #self.all_class_names = [curr_class for curr_class in all_class_names]
+                self.class_dict = {c: self.class_dict[c] for c in all_class_names}
 
-        self.class_to_i = {curr_class:i for i,curr_class in enumerate(self.all_class_names)}
+            # Keep per-level lists consistent with provided all_class_names
+            self.superclass_names = [c for c in self.superclass_names if c in all_class_names_set]
+            self.class_names      = [c for c in self.class_names      if c in all_class_names_set]
+            self.subclass_names   = [c for c in self.subclass_names   if c in all_class_names_set]
 
-    def get_valid_classes(self):
-        if self.class_dict is None:
-            return self.all_class_names
-        return [curr_class for curr_class in self.class_dict]
-    
+        # Flat index — unchanged, used by MLP path
+        # Must be built after all_class_names filtering
+        self.class_to_i     = {c: i for i, c in enumerate(self.all_class_names)}
+
+        # Per-level indices — used by HMCNF path, each starts from 0
+        # Must be built after all_class_names filtering
+        self.sc_class_to_i  = {c: i for i, c in enumerate(self.superclass_names)}
+        self.cl_class_to_i  = {c: i for i, c in enumerate(self.class_names)}
+        self.sub_class_to_i = {c: i for i, c in enumerate(self.subclass_names)}
+
+        # Optionally use intermediate tier
+        self.class_to_intermediate = {}
+        self.intermediate_names    = []
+        self.int_class_to_i        = {}
+        if intermediate_nodes_path is not None:
+            with open(intermediate_nodes_path, 'rb') as f:
+                int_data = pickle.load(f)
+            self.class_to_intermediate = int_data['class_to_intermediate']
+            self.intermediate_names    = int_data['intermediate_names']
+            self.int_class_to_i        = {n: i for i, n in enumerate(self.intermediate_names)}
+
     def _init_classes(self):
         """
-        :return: **class_dict** - a dictionary to map a class to the average fingerprint for that class, None when not provided
-        :return: **all_class_names** - all classyfire ontologies present or not in dataset for given hiearchy tiers
+        :return: **class_dict** - a dictionary to map a class to the average fingerprint 
+                 for that class, None when not provided
+        :return: **all_class_names** - all classyfire ontologies present or not in dataset 
+                 for given hierarchy tiers
         """
-        
         ontology_dict, ontology_dict_by_id, tier_to_id = get_ontology_dict(self.path_ontology)
 
         all_class_names = []
+
+        self.superclass_names = []
+        self.class_names      = []
+        self.subclass_names   = []
+
+        tier_map = {
+            'superclass': self.superclass_names,
+            'class':      self.class_names,
+            'subclass':   self.subclass_names,
+        }
 
         if type(self.class_tier) == list:
             class_tier_list = self.class_tier
@@ -584,11 +618,13 @@ class ClassyFireTransform(MolClassTransform):
             class_tier_list = [self.class_tier]
 
         for curr_tier in class_tier_list:
+            tier_name = self.TIER_INT_TO_NAME.get(curr_tier, None)
             for ont_id in tier_to_id[curr_tier]:
                 curr_class = ontology_dict_by_id[ont_id]['name']
                 all_class_names.append(curr_class)
+                if tier_name in tier_map:
+                    tier_map[tier_name].append(curr_class)
 
-        #TODO: allow path_class_rep_dict to be a list of reps for all tiers, to combine togethor
         if self.path_class_rep_dict is not None:
             with open(self.path_class_rep_dict, 'rb') as f:
                 class_dict = pickle.load(f)
@@ -596,7 +632,38 @@ class ClassyFireTransform(MolClassTransform):
             class_dict = None
 
         return class_dict, all_class_names
-            
+
+    def get_valid_classes(self):
+        if self.class_dict is None:
+            return self.all_class_names
+        return [c for c in self.class_dict]
+
+    def get_valid_superclass_names(self):
+        if self.class_dict is None:
+            return self.superclass_names
+        return [c for c in self.superclass_names if c in self.class_dict]
+
+    def get_valid_class_names(self):
+        if self.class_dict is None:
+            return self.class_names
+        return [c for c in self.class_names if c in self.class_dict]
+
+    def get_valid_subclass_names(self):
+        if self.class_dict is None:
+            return self.subclass_names
+        return [c for c in self.subclass_names if c in self.class_dict]
+
+    def get_superclass_names(self): return self.superclass_names
+    def get_class_names(self):      return self.class_names
+    def get_subclass_names(self):   return self.subclass_names
+
+    def get_sc_class_to_i(self):    return self.sc_class_to_i
+    def get_cl_class_to_i(self):    return self.cl_class_to_i
+    def get_sub_class_to_i(self):   return self.sub_class_to_i   
+
+    def get_int_class_to_i(self):        return self.int_class_to_i
+    def get_intermediate_names(self):    return self.intermediate_names
+    def get_class_to_intermediate(self): return self.class_to_intermediate    
     
         
         

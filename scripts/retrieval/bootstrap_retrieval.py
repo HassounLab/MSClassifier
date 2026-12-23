@@ -15,7 +15,7 @@ def _p(*a, **k):
     _print(*a, **k)
 builtins.print = _p
 
-import src.notebook.retrieval as R
+import src.analysis.retrieval as R
 _orig = R.Retrieval.show_rank
 def _show_rank(self, rank_list, is_hit=None, num_cand_list=None):
     CAP.append((STATE['section'], STATE['label'], np.asarray(rank_list).copy()))
@@ -25,7 +25,7 @@ R.Retrieval.show_rank = _show_rank
 runpy.run_path('scripts/retrieval/evaluate_retrieval.py', run_name='__main__')
 builtins.print = _print
 if not CAP:
-    raise SystemExit('No rank lists captured - evaluate_retrieval.py does not import src.notebook.retrieval')
+    raise SystemExit('No rank lists captured - evaluate_retrieval.py does not import src.analysis.retrieval')
 
 B, KS = 1000, (1, 5, 20)
 idx_cache, rows = {}, []

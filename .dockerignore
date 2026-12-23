@@ -1,0 +1,13 @@
+# Docker build context for app/Dockerfile: only what the image needs
+*
+!app/
+!src/__init__.py
+!src/models/__init__.py
+!src/models/hmcnf.py
+!src/utils/__init__.py
+!src/utils/frigid.py
+!src/utils/mist_encoder.py
+!src/utils/mist_subformulae.py
+!third_party/frigid/
+**/__pycache__
+**/*.pyc
