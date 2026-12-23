@@ -26,7 +26,7 @@ hmcnf_level_weights: [1.0, 1.0, 1.0]
 freeze_enc: False
 freeze_dec: False
 
-checkpoint_pth: 'results/20261023_hmcnf_msgonly/epoch=24-val_class_AP_sample=0.95.ckpt'
+checkpoint_pth: 'checkpoints/hmcnf_msgym.ckpt'
 
 batch_size: 256
 num_workers: 0
