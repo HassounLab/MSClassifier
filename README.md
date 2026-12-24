@@ -242,9 +242,30 @@ Trained directly on RDKit-computed fingerprints of the MSG training molecules, w
 
 ---
 
+## Pretrained checkpoints
+
+The three MIST-HMCN-F classifier heads evaluated in the paper are on Zenodo (record [25584166](https://zenodo.org/records/25584166)). MIST is frozen and shared by all three; each checkpoint is the fingerprint-to-class head. From the repo root:
+
+```bash
+curl -L -A "MSClassifier-setup (+https://github.com/HassounLab/MSClassifier)" -o MSClassifier_paper_checkpoints.zip "https://zenodo.org/records/25584166/files/MSClassifier_paper_checkpoints.zip?download=1"
+unzip MSClassifier_paper_checkpoints.zip
+```
+
+This creates `checkpoints/`, which the test configs already point to:
+
+| Checkpoint | Trained on | Test configs |
+|------------|------------|--------------|
+| `hmcnf_canopusmol.ckpt` | CANOPUS-Mol (MSClassifier as reported in the paper) | `mist_hmcnf_s1`, `mist_hmcnf_s1_val`, `oracle_hmcnf_s1`, `oracle_hmcnf_s1_val`, `oracle_hmcnf_s1_cands`, `casestudy_mist_hmcnf_s1` |
+| `hmcnf_msgym.ckpt` | MassSpecGym computed fingerprints only | `mist_hmcnf_msgonly` |
+| `hmcnf_canopusmol_msgym.ckpt` | CANOPUS-Mol, then fine-tuned on MassSpecGym computed fingerprints | `mist_hmcnf_s2`, `oracle_hmcnf_s2` |
+
+The `mist_*` configs read precomputed MIST fingerprint predictions from `fp_rep_pth`; set it to the `--out-pkl` file from [MIST fingerprint predictions](#mist-fingerprint-predictions). The `oracle_*` configs use computed Morgan fingerprints (`data/msgym/msg_test_perfect_fp.pkl`, from `generate_fp_for_msg_test.py`). To classify new spectra end to end, use the web app or command-line tools in `app/` (see `app/README.md`).
+
+---
+
 ## Testing
 
-All test configs are in `config_test/`. Set `checkpoint_pth` in the test config to the best checkpoint from training before running. Checkpoints are saved in `results/<date>_<run_name>/`.
+All test configs are in `config_test/`. The MIST-HMCN-F configs load the paper's checkpoints from `checkpoints/` (see [Pretrained checkpoints](#pretrained-checkpoints)). For any other model, or to test your own training run, set `checkpoint_pth` to the best checkpoint from training, saved in `results/<date>_<run_name>/`.
 
 ```bash
 python test.py --param_pth config_test/<config_name>.yaml
@@ -269,6 +290,12 @@ sbatch jobs/test_<model>.sh
 |-------|--------|
 | HMCNF | `mist_hmcnf_s2.yaml` |
 | MLP | `mist_mlp_s2.yaml` |
+
+### MassSpecGym-only classifiers
+
+| Model | Config |
+|-------|--------|
+| HMCNF | `mist_hmcnf_msgonly.yaml` |
 
 ### Spectral encoder baselines
 
